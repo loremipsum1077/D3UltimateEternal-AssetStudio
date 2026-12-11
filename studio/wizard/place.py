@@ -103,6 +103,8 @@ def _check_layout(values, ctx):
         return [Issue("no such file", "layout_file")]
     except (OSError, ValueError) as err:
         if values.get("layout_from") == "blender" and getattr(ctx, "body", None) is None:
+            if getattr(ctx, "scene", None) is not None and not values.get("layout"):
+                return [Issue("pick the layout's root empty (New layout makes one)", "layout")]
             return []                       # checked again once the add-on has exported it
         return [Issue(str(err), "layout_file" if values.get("layout_from") == "zone" else "layout")]
     issues = []
@@ -168,8 +170,10 @@ STEPS = (
                        ("blender", "A layout in Blender"))),
         Field("layout_file", "Zone or layout file", "file", when=lambda v: v.get("layout_from") == "zone",
               help="<save folder>/zones/<name>.txt, or hideout/layout.txt"),
-        Field("layout", "Layout (Blender)", "object", when=lambda v: v.get("layout_from") == "blender",
-              help="The empty the add-on's Place tools made: tiles, markers and props are its children"),
+        Field("layout", "Layout (Blender)", "object", required=False,
+              when=lambda v: v.get("layout_from") == "blender",
+              help="The empty the add-on's Place tools made: tiles, markers and props are its children "
+                   "(from the command line, --body names the folder the add-on exported instead)"),
         Field("lit", "Lanterns over every floor", "bool", default=False,
               help="Dungeon tiles are dark without the hero's light; lanterns light them up"),
     ), checks=(_check_layout,),

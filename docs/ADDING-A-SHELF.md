@@ -63,6 +63,11 @@ def load_body(folder): ...       # read what blender_body.export_for wrote
 def body_issues(body): ...       # checks on it, shown before anything is written
 ```
 
+A `SCENE` can also name a `layouts` field (the Place's): the add-on writes the Place tools'
+layout under that root empty (`blender_place.export_layout`: `layout.json` and each prop's mesh
+and atlas), and while the project is open it gives the checks a preview of the layout without
+the props' meshes (`body["preview"]`), so steps can be checked before Stage exports them.
+
 ## 2. Write the writer
 
 ```python
@@ -102,7 +107,24 @@ class ItemWriter(Writer):
 to its `mods.txt` and `zones` to its `zones/` folder, and sends `commands` to the Cheats mod once
 the hero is in the game. If a test needs a new cheat command, add it to NSD3Recomp's Cheats mod.
 
-## 4. Put it on the shelf
+## 4. Make it shareable
+
+Recipes (`recipe.py`) rebuild a project from another player's copy, so a shelf must keep
+everything it needs in the project's answers, the stock names it picked and its inputs:
+
+- `Writer.stage` copies the folder exported from Blender and every file a `file` field names
+  into the overlay's `studio_inputs/` (listed in the manifest's `inputs`). The game never reads
+  it; `recipe pack` packs it. Inputs must be the user's own work in a kind the recipe check
+  knows (`recipe.INPUT_KINDS`, and the JSON shapes in `recipe._json_problem`); add the shape of
+  any new export there.
+- A `folder` field that names another project's overlay becomes `@project:<id>` in the recipe,
+  and is built first on the other side; a `file` field becomes `@input:<path>`.
+- Stock files are matched by name on the other copy (`gamedata.ref(group, name)`), so pick stock
+  files by name, not by number alone.
+- If a shelf's input is a stock file the user changed (a reshaped mesh, an edited clip), say so
+  in `recipe.derived`: a recipe cannot carry it.
+
+## 5. Put it on the shelf
 
 In `wizard/shelves.py`, add the shelf's module to `WIZARDS` (a module `wizard/<name>.py` with
 `WIZARD`, and `load_body` if it brings art). The browser,

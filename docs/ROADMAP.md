@@ -58,10 +58,21 @@ before the next one starts. Tick items as they land.
 
 ## Phase 5: places, sharing and 1.0
 
-- [ ] Place shelf built on NSD3Recomp's hideout and zone builders
-- [ ] New scene meshes inside tile layouts
-- [ ] Recipe files that rebuild from another player's own copy
-- [ ] Gate: a recipe made on PS4 data rebuilds and plays on a Switch copy
-- [ ] 1.0 release
+- [x] Place shelf built on NSD3Recomp's hideout and zone builders: tiles laid out in Blender
+  (or a zone file), start, waypoint, boss, ways out, your monsters among the zone's, name and
+  map pin ([TRYING-THE-WIZARDS.md](TRYING-THE-WIZARDS.md) section 9)
+- [x] New scene meshes inside tile layouts, as static props: your Blender mesh and atlas, with
+  the tile's walkable ground cut under it so heroes and monsters go around it
+- [ ] A new walkable tile from a Blender floor mesh. Not done: it needs new nav cells and
+  squares from the mesh (navzone writes and rebuilds both, so that half is there), plus a scene
+  appearance, collision mesh and minimap picture of its own, which no writer makes yet
+- [x] Recipe files that rebuild from another player's own copy (`studio.py recipe`, and Export
+  and Import recipe in the add-on; section 10)
+- [x] Gate: a recipe made on PS4 data rebuilds and plays on a Switch copy (a Place with a
+  wizard-made monster that drops a wizard-made item, with an effect on its attack and two
+  props; built from the recipe alone on a clean clone, fresh Blender profile and work folders,
+  and played on Switch data; and the reverse, Switch to PS4)
+- [ ] 1.0 release (prepared: [RELEASE-NOTES-1.0.md](RELEASE-NOTES-1.0.md) and
+  [RELEASE-CHECKLIST.md](RELEASE-CHECKLIST.md); the release itself waits for the owner)
 
 Not in 1.0: new shader code, online play with custom assets, new hero classes.
