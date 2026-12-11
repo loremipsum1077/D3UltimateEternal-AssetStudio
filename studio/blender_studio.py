@@ -52,6 +52,8 @@ class Studio:
 
     @classmethod
     def load(cls, prefs):
+        if not prefs.studio:
+            raise ValueError("Settings: choose the D3 Ultimate Eternal Asset Studio checkout")
         folder = Path(bpy.path.abspath(prefs.studio)).resolve() / "studio"
         if not (folder / "wizard" / "model.py").is_file():
             raise ValueError("Settings: choose the D3 Ultimate Eternal Asset Studio checkout")
