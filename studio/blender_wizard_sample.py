@@ -76,7 +76,11 @@ for i, step in enumerate(runner.wizard.steps):
             print("  ", issue.level, issue.text)
         raise SystemExit(f"stopped at step {i + 1}")
 
-result = bpy.ops.d3studio.test() if test else bpy.ops.d3studio.stage()
+try:
+    result = bpy.ops.d3studio.test() if test else bpy.ops.d3studio.stage()
+except RuntimeError as err:
+    print(err)
+    result = {"CANCELLED"}
 for issue in state.issues:
     print("  ", issue.level, issue.text)
 print(state.status)

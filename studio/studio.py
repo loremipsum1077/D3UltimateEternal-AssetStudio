@@ -8,6 +8,7 @@
     studio.py validate PROJECT --library LIB --build ps4|switch [--pack DIR] [--body DIR]
     studio.py stage PROJECT --library LIB --build ... --body DIR --out OVERLAY
     studio.py launch OVERLAY --game BUILD/d3 [--save DIR] [--log FILE]
+    studio.py recipe pack|check|show|build ...           share projects as a recipe (recipe.py)
 
 --body is a body exported from Blender (mesh.json, rig.json, atlas.rgba), as the add-on's
 Stage and the sample scripts write. A stock reference is given as Group/Name or a number:
@@ -105,6 +106,10 @@ def report(issues):
 
 
 def main(argv=None):
+    argv = sys.argv[1:] if argv is None else list(argv)
+    if argv[:1] == ["recipe"]:
+        import recipe
+        return recipe.main(argv[1:])
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("shelves")
@@ -184,7 +189,7 @@ def main(argv=None):
     if args.cmd == "validate" or any(i.level == "error" for i in issues):
         return report(issues)
     writer = wizard.writer(project, ctx.gamedata, ctx.target, ctx.body)
-    out = writer.stage(args.out, ctx.registry, ctx.project_key)
+    out = writer.stage(args.out, ctx.registry, ctx.project_key, getattr(args, "body", None))
     say(f"staged {len(writer.planned())} new files in {out}")
     return 0
 

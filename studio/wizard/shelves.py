@@ -25,7 +25,7 @@ class Shelf:
 
 # The shelves with a wizard, and the module (in this package) that declares it as WIZARD.
 WIZARDS = {"monster": "monster", "look": "look", "item": "item", "animation": "animation", "sound": "sound",
-           "effect": "effect", "skill": "skill"}
+           "effect": "effect", "skill": "skill", "place": "place"}
 
 
 def _wizard(key):
@@ -53,7 +53,7 @@ _SHELVES = (
     Shelf("skill", "Skill", ("Power", "SkillKit", "Condition"),
           "Player powers and monster attacks, one rune first", 4),
     Shelf("place", "Place", ("Worlds", "Scene", "LevelArea", "MarkerSet", "Encounter"),
-          "Zones and scenes, built on NSD3Recomp's zone builder", 5),
+          "A zone of your own from the game's tiles: your monsters, a boss, props from Blender", 5),
 )
 
 

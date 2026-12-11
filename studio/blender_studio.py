@@ -17,7 +17,7 @@ Everything written goes to the work folder, which must be outside any Git checko
 bl_info = {
     "name": "D3 Studio",
     "author": "D3 Ultimate Eternal Asset Studio contributors",
-    "version": (0, 2, 0),
+    "version": (1, 0, 0),
     "blender": (4, 4, 0),
     "location": "3D View > Sidebar > D3 Studio",
     "description": "Browse your own game library and make new assets with step-by-step wizards",
@@ -27,6 +27,7 @@ bl_info = {
 import json
 import os
 import re
+import shutil
 import sys
 import time
 from pathlib import Path
@@ -296,7 +297,23 @@ def context_for(context, wizard):
         tgt = None
     registry, key = registry_for(context)
     return Context(gd, tgt, scene=blender_body.SceneAdapter(context.scene), wizard=wizard,
-                   fps=context.scene.render.fps, registry=registry, project_key=key)
+                   fps=context.scene.render.fps, registry=registry, project_key=key,
+                   body=layout_preview(context, wizard))
+
+
+def layout_preview(context, wizard):
+    """For a shelf with a layout field (Place): the layout as it stands in the scene, without its
+    props' meshes (Stage exports those), so steps and the review can be checked before Stage."""
+    import importlib
+    spec = getattr(importlib.import_module(f"wizard.{wizard.shelf}"), "SCENE", None) or {}
+    fields = getattr(context.scene, "d3_studio_fields", None)
+    for key in spec.get("layouts", ()):
+        name = getattr(fields, prop_name(wizard.shelf, key), "") if fields is not None else ""
+        root = bpy.data.objects.get(name) if name else None
+        if root is not None and root.get("d3_layout"):
+            import blender_place
+            return {"layout": blender_place.layout_of(root)[0], "props": {}, "preview": True}
+    return None
 
 
 def registry_for(context):
@@ -737,7 +754,7 @@ def stage(op, context):
         raise ValueError(f"{sum(i.level == 'error' for i in issues)} problem(s): see the list")
     module = importlib.import_module(f"wizard.{runner.wizard.shelf}")
     name = runner.values.get("asset_name") or runner.wizard.shelf
-    body = None
+    body, folder = None, None
     if getattr(module, "BODY", None):
         import blender_body
         folder = work(prefs, "bodies", name)
@@ -750,11 +767,13 @@ def stage(op, context):
         body = module.load_body(folder)
     writer = runner.wizard.writer(runner.project, gd, target(prefs), body)
     found = writer.issues()
+    if body is not None and hasattr(module, "body_issues"):
+        found = list(found) + list(module.body_issues(body))
     show_issues(context, found)
     if any(i.level == "error" for i in found):
         raise ValueError("the new files collide with the game's: see the list")
     registry, key = registry_for(context)
-    out = writer.stage(work(prefs, "overlays", f"{name}-{prefs.build_kind}"), registry, key)
+    out = writer.stage(work(prefs, "overlays", f"{name}-{prefs.build_kind}"), registry, key, folder)
     save_project(context, runner)
     context.scene.d3_studio.last_overlay = str(out)
     context.scene.d3_studio.status = f"staged {len(writer.planned())} new files in {out}"
@@ -826,6 +845,196 @@ class D3STUDIO_OT_preview(bpy.types.Operator):
         except (ValueError, KeyError, OSError) as err:
             return fail(self, err)
         context.scene.d3_studio.status = f"preview: {n} particles over two seconds; play the timeline"
+        return {"FINISHED"}
+
+
+# The Place shelf's layout tools (blender_place.py) and recipes (recipe.py).
+def place_root(context, create=False):
+    Studio.load(prefs_of(context))
+    import blender_place
+    root = blender_place.root_of(context)
+    if root is None and create:
+        root = blender_place.new_layout(context)
+    if root is None:
+        raise ValueError("Make a layout first (New layout), or select one")
+    fields = getattr(context.scene, "d3_studio_fields", None)
+    if fields is not None and context.scene.d3_studio.project_shelf == "place":
+        setattr(fields, prop_name("place", "layout"), root.name)
+    return root
+
+
+def cursor_xy(context):
+    c = context.scene.cursor.location
+    return c.x, c.y
+
+
+class D3STUDIO_OT_place_layout(bpy.types.Operator):
+    bl_idname = "d3studio.place_layout"
+    bl_label = "New layout"
+    bl_description = "An empty to hold a place's tiles, markers and props, seen from above"
+
+    def execute(self, context):
+        try:
+            Studio.load(prefs_of(context))
+            import blender_place
+            root = blender_place.new_layout(context)
+            context.view_layer.objects.active = root
+            place_root(context)
+        except (ValueError, OSError) as err:
+            return fail(self, err)
+        return {"FINISHED"}
+
+
+class D3STUDIO_OT_place_tile(bpy.types.Operator):
+    bl_idname = "d3studio.place_tile"
+    bl_label = "Add tile"
+    bl_description = ("A tile of the game's from your library, its corner at the 3D cursor (snapped to "
+                      "10): its walkable ground is drawn so you can see where things can stand")
+    bl_property = "choice"
+    _items = []
+
+    @staticmethod
+    def load(context):
+        rows = Studio.data(prefs_of(context)).choices("Scene")
+        names = sorted({name for name, _ in rows if name and "_Sub" not in name})
+        D3STUDIO_OT_place_tile._items = [(n, n, "") for n in names[:8000]]
+
+    def items(self, context):
+        if not D3STUDIO_OT_place_tile._items:
+            try:
+                D3STUDIO_OT_place_tile.load(context)
+            except (ValueError, KeyError):
+                pass
+        return D3STUDIO_OT_place_tile._items
+
+    choice: EnumProperty(items=items)
+
+    def invoke(self, context, event):
+        try:
+            self.load(context)
+        except (ValueError, KeyError) as err:
+            return fail(self, err)
+        context.window_manager.invoke_search_popup(self)
+        return {"FINISHED"}
+
+    def execute(self, context):
+        try:
+            root = place_root(context, create=True)
+            import blender_place
+            x, y = cursor_xy(context)
+            obj = blender_place.add_tile(context, root, Studio.data(prefs_of(context)), self.choice, x, y)
+            context.view_layer.objects.active = obj
+        except (ValueError, KeyError) as err:
+            return fail(self, err)
+        return {"FINISHED"}
+
+
+class D3STUDIO_OT_place_marker(bpy.types.Operator):
+    bl_idname = "d3studio.place_marker"
+    bl_label = "Add marker"
+    bl_description = "The start, waypoint, boss or a way out, at the 3D cursor; turn it about z to face"
+    kind: EnumProperty(items=(("start", "Start", "Where heroes arrive"),
+                              ("waypoint", "Waypoint", "The place's waypoint"),
+                              ("boss", "Boss", "Where the boss waits"),
+                              ("exit", "Way out", "A door: to town, the hideout or another zone")))
+    to: StringProperty(name="Leads to", default="town",
+                       description="town, hideout, or a zone's file name")
+
+    def execute(self, context):
+        try:
+            root = place_root(context, create=True)
+            import blender_place
+            x, y = cursor_xy(context)
+            obj = blender_place.add_marker(context, root, self.kind, x, y, to=self.to)
+            context.view_layer.objects.active = obj
+        except ValueError as err:
+            return fail(self, err)
+        return {"FINISHED"}
+
+
+class D3STUDIO_OT_place_import(bpy.types.Operator):
+    bl_idname = "d3studio.place_import"
+    bl_label = "Import layout"
+    bl_description = "The tiles and markers of a zone file or the hideout builder's layout.txt"
+    filepath: StringProperty(subtype="FILE_PATH")
+
+    def invoke(self, context, event):
+        context.window_manager.fileselect_add(self)
+        return {"RUNNING_MODAL"}
+
+    def execute(self, context):
+        try:
+            gd = Studio.data(prefs_of(context))
+            root = place_root(context, create=True)
+            import blender_place
+            n = blender_place.import_layout(context, root, gd, Path(self.filepath).read_text())
+        except (ValueError, KeyError, OSError) as err:
+            return fail(self, err)
+        context.scene.d3_studio.status = f"layout: {n} tiles"
+        return {"FINISHED"}
+
+
+class D3STUDIO_OT_export_recipe(bpy.types.Operator):
+    bl_idname = "d3studio.export_recipe"
+    bl_label = "Export recipe"
+    bl_description = ("A small file of your own inputs and the stock names you picked (none of the "
+                      "game's data), from the last staged overlay: anyone with their own PS4 or "
+                      "Switch copy can build it")
+    filepath: StringProperty(subtype="FILE_PATH")
+
+    def invoke(self, context, event):
+        if not context.scene.d3_studio.last_overlay:
+            return fail(self, "Stage the project first")
+        name = Path(context.scene.d3_studio.last_overlay).name.rsplit("-", 3)[0]
+        self.filepath = f"{name}.d3recipe"
+        context.window_manager.fileselect_add(self)
+        return {"RUNNING_MODAL"}
+
+    def execute(self, context):
+        try:
+            Studio.load(prefs_of(context))
+            import recipe
+            out = Path(self.filepath)
+            if out.suffix == ".zip":
+                out = out.with_suffix("")
+            if out.suffix != ".d3recipe":
+                out = out.with_name(out.name + ".d3recipe")
+            recipe.pack([context.scene.d3_studio.last_overlay], out, zip_too=True)
+            shutil.rmtree(out)          # the zip is the one to share
+        except (ValueError, OSError) as err:
+            return fail(self, err)
+        context.scene.d3_studio.status = f"recipe: {out}.zip"
+        return {"FINISHED"}
+
+
+class D3STUDIO_OT_import_recipe(bpy.types.Operator):
+    bl_idname = "d3studio.import_recipe"
+    bl_label = "Import recipe"
+    bl_description = ("Check a recipe, then build it from your own copy (the build kind in Settings) "
+                      "into the work folder, and open its last project")
+    filepath: StringProperty(subtype="FILE_PATH")
+
+    def invoke(self, context, event):
+        context.window_manager.fileselect_add(self)
+        return {"RUNNING_MODAL"}
+
+    def execute(self, context):
+        prefs = prefs_of(context)
+        lines = []
+        try:
+            gd = Studio.data(prefs)
+            ensure_fields(prefs)
+            import recipe
+            out = recipe.build(self.filepath, gd, target(prefs), work(prefs, "recipes", "built"),
+                               progress=lines.append)
+        except (ValueError, KeyError, OSError) as err:
+            return fail(self, err)
+        project = next(Path(out).parent.glob("*.d3studio.json"), None)
+        state = context.scene.d3_studio
+        if project is not None:
+            bpy.ops.d3studio.open_project(filepath=str(project))
+        state.last_overlay = str(out)
+        state.status = "; ".join(lines[-3:]) + f" · overlay {out}"
         return {"FINISHED"}
 
 
@@ -1007,12 +1216,32 @@ class D3STUDIO_PT_main(bpy.types.Panel):
             wrap(context, layout, state.status, icon="INFO")
         if state.last_overlay and last:
             wrap(context, layout, f"Overlay: {state.last_overlay}")
+        if wizard.shelf == "place":
+            box = layout.box()
+            box.label(text="Layout (seen from above)", icon="MOD_BUILD")
+            col = box.column(align=True)
+            col.operator("d3studio.place_layout", icon="EMPTY_AXIS")
+            col.operator("d3studio.place_tile", icon="MESH_GRID")
+            r = col.row(align=True)
+            for kind, icon in (("start", "PLAY"), ("waypoint", "RADIOBUT_ON"), ("boss", "GHOST_ENABLED"),
+                               ("exit", "FORWARD")):
+                r.operator("d3studio.place_marker", text="", icon=icon).kind = kind
+            col.operator("d3studio.place_import", icon="IMPORT")
+            wrap(context, box, "Tiles and markers go at the 3D cursor. Any other mesh under the "
+                 "layout is a prop of yours: its mesh is its kind, its material's picture its colours.")
+        row = layout.row(align=True)
+        r = row.row(align=True)
+        r.enabled = bool(state.last_overlay)
+        r.operator("d3studio.export_recipe", icon="PACKAGE")
+        row.operator("d3studio.import_recipe", icon="IMPORT")
 
 
 CLASSES = (D3StudioPreferences, D3StudioRow, D3StudioIssue, D3StudioState, D3STUDIO_UL_rows,
            D3STUDIO_OT_search, D3STUDIO_OT_details, D3STUDIO_OT_export, D3STUDIO_OT_new,
            D3STUDIO_OT_pick_stock, D3STUDIO_OT_step, D3STUDIO_OT_save, D3STUDIO_OT_open,
-           D3STUDIO_OT_stage, D3STUDIO_OT_test, D3STUDIO_OT_preview, D3STUDIO_PT_main)
+           D3STUDIO_OT_stage, D3STUDIO_OT_test, D3STUDIO_OT_preview, D3STUDIO_OT_place_layout,
+           D3STUDIO_OT_place_tile, D3STUDIO_OT_place_marker, D3STUDIO_OT_place_import,
+           D3STUDIO_OT_export_recipe, D3STUDIO_OT_import_recipe, D3STUDIO_PT_main)
 
 
 def register():
