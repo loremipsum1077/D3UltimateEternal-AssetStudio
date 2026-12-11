@@ -1,4 +1,4 @@
-# D3 Asset Studio
+# D3 Ultimate Eternal Asset Studio
 
 Open your own copy of Diablo III, browse everything the game is made of, and add your own
 monsters, items, sounds and places without ever touching the original files.
@@ -9,7 +9,7 @@ monsters, items, sounds and places without ever touching the original files.
 
 ## Your own copy
 
-**D3 Asset Studio contains no part of Diablo III.** It reads the copy you own, and everything
+**D3 Ultimate Eternal Asset Studio contains no part of Diablo III.** It reads the copy you own, and everything
 it exports or builds stays on your computer. Recipes you share will hold only your own work and
 the IDs of game assets, so others rebuild them from their own copies.
 

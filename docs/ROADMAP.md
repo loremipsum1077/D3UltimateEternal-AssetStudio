@@ -10,7 +10,7 @@ before the next one starts. Tick items as they land.
 - [x] Proof tools moved in from the first experiment
 - [x] Tests run in CI with no game data
 - [ ] Game-side test hooks (overlay test actor, `asset` cheat commands) in NSD3Recomp
-- [ ] Pick the final name
+- [x] Name: D3 Ultimate Eternal Asset Studio (works with both the PS4 and Switch copies)
 - [ ] Gate: leak guard blocks a planted file in CI; repository made public
 
 ## Phase 1: the library
