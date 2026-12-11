@@ -223,8 +223,9 @@ def same(a, b):
 def _without_id(doc):
     """A tree with its definition number left out, for comparing a copy with its source."""
     d = dict(doc["data"])
-    pad = dict(d.get("_pad", {}))
-    pad.pop("0x0", None)
+    # The number is the first four bytes, which the tree keeps as padding; a run of them starts
+    # past a zero byte (900096 is 00 bc 0d 00: a run at 0x1).
+    pad = {k: v for k, v in (d.get("_pad") or {}).items() if int(k, 16) >= 4}
     d["_pad"] = pad
     if not pad:
         d.pop("_pad")

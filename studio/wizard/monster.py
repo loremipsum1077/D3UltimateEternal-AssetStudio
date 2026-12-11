@@ -1,6 +1,6 @@
 """The Monster wizard: a new monster from a stock one, with its body, rig and clips from Blender.
 
-Steps: start from a stock monster; bring the body, rig and clips; stats; drops; the attack test;
+Steps: start from a stock monster; bring the body, rig and clips; stats; drops; its attack;
 where it lives (a zone); review. The writer makes every file the monster needs under a block
 of new IDs, so nothing of the stock monster is replaced:
 
@@ -12,6 +12,7 @@ of new IDs, so nothing of the stock monster is replaced:
              +5  AnimSet     every animation tag the stock monster has, on the clips above
              +6  Monster     the stock monster's definition: stats, family, drops changed
              +7  AnimTree    a copy of the stock monster's animation tree
+             +10..+15        its attack: Power, AI and contact effect (wizard/attacks.py)
 
 and the Monsters string list's copy with the monster's name added. The zone the wizard makes
 is a file for NSD3Recomp's zones (docs/ZONES.md there), with a "monster" line that puts the
@@ -26,7 +27,7 @@ from pathlib import Path
 import names
 
 from .model import Field, Issue, Step, Wizard
-from . import validate
+from . import attacks, validate
 from .writer import Writer
 
 BLOCK = 16
@@ -211,13 +212,9 @@ STEPS = (
                                                            "TreasureClass") if ctx else None,
               help="What it drops when it dies"),
     )),
-    Step("attack", "Attack test", (
-        Field("test_damage", "Test hit (% of max life)", "float", default=8, minimum=1, maximum=40,
-              help="For the 'asset slam' cheat; in a zone it fights with the stock monster's powers"),
-        Field("test_radius", "Test hit radius", "float", default=3.1, minimum=.25, maximum=15),
-        Field("test_reach", "Test start range", "float", default=9, minimum=1, maximum=30),
-        Field("test_cooldown", "Test recovery (s)", "float", default=1.5, minimum=.25, maximum=20),
-    )),
+    Step("attacks", "Attacks", attacks.FIELDS, checks=(attacks.check_attack,),
+         help="Its attack is a real Power file from a stock one; its AI picks it in the stock "
+              "attack's place, and the attack clip's contact frame is when it lands."),
     Step("zone", "Where it lives", (
         Field("zone_title", "Zone name", "text",
               default=lambda ctx, v: f"{v.get('display_name') or 'Monster'} Hollow",
@@ -286,6 +283,10 @@ class MonsterWriter(Writer):
         if self.has_clip("walk"):
             rows.append(("Anim", b + 8, stem + "_Walk"))
         rows.append(("Anim", b + 9, stem + "_Death"))
+        if self.project.stock.get("attack_from") and self.gamedata is not None:
+            start = self.project.stock["start_from"]
+            monster = self.gamedata.doc("Monster", self.gamedata.doc("Actor", start["sno"])["data"]["snoMonster"])
+            rows += attacks.Attack(self).planned(monster["data"])
         return rows
 
     def issues(self):
@@ -294,9 +295,7 @@ class MonsterWriter(Writer):
 
     def actor_project(self):
         from actor_project import ActorProject
-        return ActorProject(self.value("asset_name"), self.first, self.value("test_damage") / 100,
-                            self.value("test_radius"), self.value("test_reach"),
-                            self.value("test_cooldown"))
+        return ActorProject(self.value("asset_name"), self.first)
 
     # The files.
     def build(self):
@@ -326,11 +325,13 @@ class MonsterWriter(Writer):
         a.update(snoAppearance=b + 1, snoAnimSet=b + 5, snoAnimTree=b + 7, snoMonster=b + 6,
                  snoPhysics=-1, arActorLooks=template["arActorLooks"])
         overlay.add("Actor", b, gd.write("Actor", actor, b), stem)
-        overlay.add("Monster", b + 6, gd.write("Monster", self.monster(monster, start["sno"]), b + 6), stem)
+        monster = self.monster(monster, start["sno"])
+        if self.project.stock.get("attack_from"):
+            attacks.Attack(self).build(overlay, monster)
+        overlay.add("Monster", b + 6, gd.write("Monster", monster, b + 6), stem)
         overlay.add("AnimTree", b + 7, gd.write("AnimTree", tree, b + 7), stem + "_AnimTree")
         overlay.name(self.strings(), self.stem, self.value("display_name"),
                      names.parse_translations(self.value("other_languages")))
-        overlay.text("asset_studio_encounter.txt", project.encounter())
         for name, text in self.launch()["zones"].items():
             overlay.text(f"{name}.zone.txt", text)
         return overlay

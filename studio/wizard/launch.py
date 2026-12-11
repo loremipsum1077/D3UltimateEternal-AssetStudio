@@ -96,7 +96,7 @@ def environment(overlay, save, world="trOUT_Town", hero="monk", extra=None):
     return env
 
 
-def launch(game, overlay, save=None, world=None, hero="monk", extra=None,
+def launch(game, overlay, save=None, world=None, hero=None, extra=None,
            commands=None, log=None):
     """Starts the build on the overlay with a new save; returns (process, save folder).
 
@@ -107,6 +107,7 @@ def launch(game, overlay, save=None, world=None, hero="monk", extra=None,
     save = Path(save) if save else new_save()
     lines = prepare(overlay, save, commands)
     world = world or plan(overlay).get("world") or "trOUT_Town"
+    hero = hero or plan(overlay).get("hero") or "monk"     # a Skill project's plan names its class
     out = open(log, "w") if log else subprocess.DEVNULL
     proc = subprocess.Popen([str(game)], cwd=str(game.parent), stdout=out, stderr=subprocess.STDOUT,
                             env=environment(overlay, save, world, hero, extra))

@@ -50,10 +50,11 @@ before the next one starts. Tick items as they land.
 
 ## Phase 4: effects and skills
 
-- [ ] Particle and EffectGroup writer with a Blender preview
-- [ ] Real Power files and AI for monster attacks
-- [ ] Skill wizard for player powers, one rune first
-- [ ] Gate: a new monster with a new attack and effect plays in a normal zone, no cheats
+- [x] Particle and EffectGroup writer with a Blender preview (Effect wizard)
+- [x] Real Power files and AI for monster attacks (the Monster wizard's Attacks step)
+- [x] Skill wizard for player powers, one rune first: in the skill menu and on the skill bar
+- [x] Gate: a new monster with a new attack and effect plays in a normal zone, no cheats
+  (PS4 and Switch data; [TRYING-THE-WIZARDS.md](TRYING-THE-WIZARDS.md) sections 6 to 8)
 
 ## Phase 5: places, sharing and 1.0
 
