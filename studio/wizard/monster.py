@@ -23,6 +23,8 @@ import re
 import struct
 from pathlib import Path
 
+import names
+
 from .model import Field, Issue, Step, Wizard
 from . import validate
 from .writer import Writer
@@ -115,10 +117,6 @@ def _check_start(value, values, ctx):
     return None
 
 
-def _check_first_id(value, values, ctx):
-    return validate.id_block(value, BLOCK)
-
-
 def _check_clips(values, ctx):
     issues = []
     for key, end in (("idle", "idle_end"), ("attack", "attack_end"), ("walk", "walk_end"),
@@ -164,12 +162,11 @@ STEPS = (
         Field("display_name", "Name", "text", default="Cinder Wisp",
               check=lambda v, vals, ctx: validate.display_name(v),
               help="What players see over its health bar"),
+        validate.other_languages(),
         Field("asset_name", "Asset name", "text", default=_name_default,
               check=lambda v, vals, ctx: validate.asset_name(v),
               help="Files are named AssetStudio_<asset name>"),
-        Field("first_id", "First asset ID", "int", default=910400, minimum=validate.ID_MIN,
-              maximum=validate.ID_MAX - BLOCK + 1, check=_check_first_id,
-              help=f"The monster takes {BLOCK} IDs from here"),
+        validate.first_id(BLOCK),
     ), help="Pick the monster whose behaviour the new one starts with."),
     Step("body", "Body, rig and clips", (
         Field("rig", "Armature", "object", help="Every mesh skinned to it is the body"),
@@ -232,7 +229,8 @@ STEPS = (
         Field("density", "How many monsters", "float", default=1.5, minimum=.5, maximum=5),
     ), help="A zone for NSD3Recomp's Player hideout mod, with the new monster in it."),
     Step("review", "Review and stage", (), checks=(_check_review,),
-         help="Validate checks everything; Stage writes the private overlay."),
+         help="Check looks over every step; Stage files writes the private overlay, and Test "
+              "in game stages it and starts your test build with it."),
 )
 
 
@@ -261,6 +259,7 @@ def zone_file(asset_name):
 
 class MonsterWriter(Writer):
     shelf = "monster"
+    block = BLOCK
 
     def value(self, key, default=None):
         v = self.project.get(key, default)
@@ -318,9 +317,9 @@ class MonsterWriter(Writer):
         overlay.add("Appearance", b + 1, app, stem + "_Body")
         overlay.add("Textures", b + 2, tex, stem + "_Atlas")
         clips = self.clips(rig, project)
-        names = {"idle": "_Idle", "attack": "_Attack", "walk": "_Walk", "death": "_Death"}
+        suffix = {"idle": "_Idle", "attack": "_Attack", "walk": "_Walk", "death": "_Death"}
         for kind, data in clips.items():
-            overlay.add("Anim", b + OFFSET[kind], data, stem + names[kind])
+            overlay.add("Anim", b + OFFSET[kind], data, stem + suffix[kind])
         tags = self.stock_tags(a["snoAnimSet"])
         overlay.add("AnimSet", b + 5, self.animset(tags, clips), stem + "_AnimSet")
 
@@ -329,9 +328,8 @@ class MonsterWriter(Writer):
         overlay.add("Actor", b, gd.write("Actor", actor, b), stem)
         overlay.add("Monster", b + 6, gd.write("Monster", self.monster(monster, start["sno"]), b + 6), stem)
         overlay.add("AnimTree", b + 7, gd.write("AnimTree", tree, b + 7), stem + "_AnimTree")
-        sno, data, localized = self.strings()
-        overlay.replace("StringList", sno, data, locale="enUS")
-        overlay.replace("StringList", sno, data)
+        overlay.name(self.strings(), self.stem, self.value("display_name"),
+                     names.parse_translations(self.value("other_languages")))
         overlay.text("asset_studio_encounter.txt", project.encounter())
         for name, text in self.launch()["zones"].items():
             overlay.text(f"{name}.zone.txt", text)
@@ -408,14 +406,8 @@ class MonsterWriter(Writer):
         return doc
 
     def strings(self):
-        gd = self.gamedata
-        entry = gd.entry("StringList", MONSTERS_STRINGS)
-        doc = gd.doc("StringList", entry["sno"])
-        rows = doc["data"]["arStrings"]
-        label = label_hash(self.stem)
-        rows[:] = [r for r in rows if r["hLabel"] != label]
-        rows.append({"szText": self.value("display_name"), "hLabel": label, "dwPad": 0})
-        return entry["sno"], gd.write("StringList", doc, entry["sno"]), bool(entry["localized"])
+        """The monsters' string list, where the name goes (strings.txt, names.py)."""
+        return self.gamedata.entry("StringList", MONSTERS_STRINGS)["sno"]
 
     def launch(self):
         name = zone_file(self.value("asset_name"))

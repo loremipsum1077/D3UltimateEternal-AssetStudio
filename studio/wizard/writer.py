@@ -16,6 +16,20 @@ class Writer:
             raise ValueError(f"a {project.shelf} project is not for the {self.shelf} writer")
         self.project, self.gamedata, self.target, self.body = project, gamedata, target, body
 
+    def id_block(self):
+        """(first ID, count) of the block the project takes, for the ID registry, or None."""
+        first = self.project.get("first_id")
+        count = getattr(self, "block", None)
+        return (int(first), count) if first is not None and count else None
+
+    def claim(self, registry, key):
+        """Records the project's ID block in the registry (raises RegistryError on a clash)."""
+        ids = self.id_block()
+        if ids is not None:
+            name = self.project.get("asset_name") or self.shelf
+            registry.claim(key, self.shelf, name, ids[0], ids[1])
+            registry.save()
+
     def planned(self):
         """[(group, sno, name)] of the files this project adds to the game."""
         raise NotImplementedError
@@ -33,8 +47,10 @@ class Writer:
         "zones": {file name: text}}."""
         return {"actor": None, "commands": [], "zones": {}}
 
-    def stage(self, out):
+    def stage(self, out, registry=None, key=None):
         overlay = self.build()
+        if registry is not None:
+            self.claim(registry, key)
         return overlay.write(out, manifest={"shelf": self.shelf, "project": self.project.to_json(),
                                             "launch": self.launch()})
 

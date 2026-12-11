@@ -90,9 +90,16 @@ def bone_count(n, limit=MAX_BONES):
     return None
 
 
-def texture_size(width, height):
-    if width != height or width not in TEXTURE_SIZES:
-        return "use a square image of " + ", ".join(map(str, TEXTURE_SIZES)) + " pixels"
+def texture_size(width, height, square=True, smallest=None, largest=None):
+    """Why a picture cannot be a texture, or None. square: the monster atlas's sizes; else any
+    power of two from `smallest` to `largest` on each side (texture_writer's)."""
+    if square:
+        if width != height or width not in TEXTURE_SIZES:
+            return "use a square image of " + ", ".join(map(str, TEXTURE_SIZES)) + " pixels"
+        return None
+    for side in (width, height):
+        if side < smallest or side > largest or side & (side - 1):
+            return f"use {smallest} to {largest} pixels a side, each a power of two (not {width}x{height})"
     return None
 
 
@@ -140,3 +147,41 @@ def field_value(types, root, name, value, enum=None):
             if enum and v not in decomp_enum(enum).values():
                 return f"{name}: {v} is not one of the game's {enum} values"
     return None
+
+
+def translations(value):
+    """Why a "frFR=Nom; deDE=Name" list of a name's other languages is wrong, or None."""
+    import names
+    try:
+        names.parse_translations(value)
+    except ValueError as err:
+        return str(err)
+    return None
+
+
+def other_languages(key="other_languages", of="display_name"):
+    """The optional field every shelf with a new name shares: the name in other languages.
+    A language left out shows the name as typed."""
+    from .model import Field
+    return Field(key, "In other languages", "text", default="", required=False,
+                 check=lambda v, vals, ctx: translations(v),
+                 help="Optional, like frFR=Nom; deDE=Name. Every other language shows the "
+                      "name as typed")
+
+
+def first_id(count, default=910400, key="first_id", label="First asset ID"):
+    """The field every shelf that adds files shares: the first of the `count` IDs its project
+    takes. Its default is the ID registry's next free block, and it is checked against every
+    other project the registry knows."""
+    from .model import Field
+
+    def check(value, values, ctx):
+        return id_block(value, count) or (ctx.id_issue(value, count) if ctx is not None and
+                                          hasattr(ctx, "id_issue") else None)
+
+    return Field(key, label, "int",
+                 default=lambda ctx, v: ctx.next_id(count, default) if ctx is not None and
+                 hasattr(ctx, "next_id") else default,
+                 minimum=ID_MIN, maximum=ID_MAX - count + 1, check=check,
+                 help=f"This asset takes {count} IDs from here; the default is the next block "
+                      f"no other project of yours has")

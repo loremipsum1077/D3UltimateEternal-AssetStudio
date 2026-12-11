@@ -2,7 +2,8 @@
 
 NSD3Recomp's Loose Files mod reads a file from the folder by its group and number
 (Actor/910400.acr), a language's copy first (StringList/enUS/52021.stl), and adds the new
-numbers index.txt names ("<group number> <sno> <name>") to the game's file list.
+numbers index.txt names ("<group number> <sno> <name>") to the game's file list. New names
+go in strings.txt (names.py), which the mod finds before the game's string lists.
 
 Two kinds of build:
 
@@ -22,13 +23,14 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import library_index
+from names import Names
 
 from .gamedata import GROUP_NUMBER, extension
 from .model import Issue
 from . import validate
 
 MANIFEST = "studio_overlay.json"
-OWN_TOP = ("index.txt", "data.d3pack", MANIFEST, "asset_studio_encounter.txt")
+OWN_TOP = ("index.txt", "data.d3pack", MANIFEST, "asset_studio_encounter.txt", "icons.txt")
 
 
 @dataclass(frozen=True)
@@ -84,6 +86,8 @@ class Overlay:
         self.files = {}        # relative path -> bytes
         self.entries = []      # (group, sno, name) new to the game
         self.top = {}          # name -> text, at the top of the folder
+        self.names = Names()   # strings.txt and each language's strings.<locale>.txt
+        self.icons = {}        # (collection, image handle) -> (Textures SNO, frame): icons.txt
 
     def add(self, group, sno, data, name):
         """A new file, named in index.txt."""
@@ -99,6 +103,57 @@ class Overlay:
 
     def text(self, name, text):
         self.top[name] = text
+
+    def name(self, stringlist, label, text, translations=None):
+        """A string-list entry: `text` in every language, or a language's own from
+        `translations` ({"frFR": "..."})."""
+        self.names.add(stringlist, label, text, translations)
+
+    def icon(self, handle, texture, frame=0, collection=0):
+        """A picture the game looks up by handle (collection 0: an item's inventory icon)."""
+        self.icons[(int(collection), int(handle) & 0xFFFFFFFF)] = (int(texture), int(frame))
+
+    def top_files(self):
+        out = {**self.top, **self.names.files()}
+        if self.icons:
+            out["icons.txt"] = "# <collection> <image handle> <Textures SNO> <frame>\n" + "".join(
+                f"{c} {h} {t} {f}\n" for (c, h), (t, f) in sorted(self.icons.items()))
+        return out
+
+    def include(self, folder):
+        """Every file another staged overlay made (a Look or Monster project's): its new files,
+        the stock files it replaced, its names and icons; the PS4 pack's links are not taken.
+        Returns that overlay's manifest."""
+        import names as names_module
+        folder = Path(folder)
+        manifest = read_manifest(folder)
+        if manifest is None:
+            raise ValueError(f"{folder} is not a staged studio overlay")
+        if manifest.get("build") != self.target.kind:
+            raise ValueError(f"{folder} was staged for a {manifest.get('build')}-data build, not "
+                             f"{self.target.kind}: stage it again for this build")
+        for f in manifest.get("files", []):
+            rel = f"{f['group']}/{f['sno']}.{extension(f['group'])}"
+            self.add(f["group"], f["sno"], (folder / rel).read_bytes(), f["name"])
+        for rel in manifest.get("replaced", []):
+            self.files[rel] = (folder / rel).read_bytes()
+        for path in sorted(folder.glob("strings*.txt")):
+            locale = path.name[len("strings."):-len(".txt")] or None
+            for (sno, label), text in names_module.read(path.read_text(encoding="utf-8")).items():
+                if locale:
+                    self.names.languages.setdefault(locale, {})[(sno, label)] = text
+                else:
+                    self.names.default[(sno, label)] = text
+        icons = folder / "icons.txt"
+        if icons.is_file():
+            for line in icons.read_text().splitlines():
+                p = line.split()
+                if len(p) == 4 and not line.startswith("#"):
+                    self.icon(int(p[1]), int(p[2]), int(p[3]), int(p[0]))
+        for name in manifest.get("top", []):
+            if (folder / name).is_file():
+                self.top.setdefault(name, (folder / name).read_text(encoding="utf-8"))
+        return manifest
 
     def issues(self):
         return validate.collisions(self.entries, Known(self.gamedata, self.target))
@@ -120,8 +175,9 @@ class Overlay:
             if pack is not None:
                 # Link each member only in folders that receive files; others share the
                 # whole folder. A file of ours is never written through a link.
+                top = self.top_files()
                 for src in sorted(pack.iterdir()):
-                    if src.name in OWN_TOP:
+                    if src.name in OWN_TOP or src.name in top:
                         continue
                     dst = out / src.name
                     if src.name in ours and src.is_dir():
@@ -142,11 +198,12 @@ class Overlay:
             lines += [f"{GROUP_NUMBER[g]} {sno} {name}" for g, sno, name in self.entries]
             with (out / "index.txt").open("x") as stream:
                 stream.write("\n".join(lines) + "\n")
-            for name, text in self.top.items():
+            for name, text in self.top_files().items():
                 with (out / name).open("x", encoding="utf-8") as stream:
                     stream.write(text)
             record = {"format": "d3-studio-overlay", "version": 1, "build": self.target.kind,
                       "files": [{"group": g, "sno": s, "name": n} for g, s, n in self.entries],
+                      "top": sorted(self.top),
                       "replaced": sorted(r for r in self.files
                                          if not any(r.startswith(f"{g}/{s}.") for g, s, _ in self.entries))}
             if manifest:

@@ -183,6 +183,8 @@ class Reader:
             return {"hex": raw.hex()}
         if t == "DT_FORMULA":
             pos, size = self.block(f, at)
+            if not size:     # an empty formula's offset can be anything (a copied row's old one)
+                return {"hex": ""}
             self.cover(pos, size)
             return {"hex": self.d[pos:pos + size].hex()}
         if t == "DT_TAGMAP":

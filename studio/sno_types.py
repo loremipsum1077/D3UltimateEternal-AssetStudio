@@ -21,7 +21,8 @@ BASIC = {
     "DT_GBID": ("<i", 4), "DT_SNO_GROUP": ("<i", 4), "DT_SNONAME_HANDLE": ("<i", 4),
     "DT_WORD": ("<H", 2), "DT_BYTE": ("<B", 1), "DT_INT64": ("<q", 8), "DT_ENUM": ("<i", 4),
     "DT_FLAG": ("<i", 4), "DT_TIME": ("<i", 4), "DT_ANGLE": ("<f", 4), "DT_PERCENT": ("<f", 4),
-    "DT_HIGHPRECISIONPERCENT": ("<d", 8), "DT_DATAID": ("<i", 4), "DT_STARTLOC_NAME": ("<i", 4),
+    # A float, whatever the name says (TypeExtensions.cpp reads and writes it as one).
+    "DT_HIGHPRECISIONPERCENT": ("<f", 4), "DT_DATAID": ("<i", 4), "DT_STARTLOC_NAME": ("<i", 4),
     "DT_ACTOR_GROUP": ("<i", 4), "DT_ACTOR_ATTRIBUTE": ("<i", 4), "DT_ANIM_TAG": ("<i", 4),
     "DT_VELOCITY": ("<f", 4), "DT_ACCEL": ("<f", 4), "DT_ANGULARVELOCITY": ("<f", 4),
     "DT_ANGULARACCEL": ("<f", 4), "DT_MASS": ("<f", 4), "DT_IMPULSE": ("<f", 4),
@@ -143,7 +144,8 @@ def find_decomp():
     return None
 
 
-_FIELDS_ARRAY = re.compile(r"TypeDescriptorField\s+(\w+)\s*\[\s*\d*\s*\]\s*=\s*\{(.*?)\n\};", re.S)
+# A field array ends at its "};", on a line of its own or (GameBalance's) on the last line of fields.
+_FIELDS_ARRAY = re.compile(r"TypeDescriptorField\s+(\w+)\s*\[\s*\d*\s*\]\s*=\s*\{(.*?)\}\s*;", re.S)
 _DESCRIPTOR = re.compile(r"ComplexTypeDescriptor\s+\w+\(\s*\"([^\"]+)\"\s*,\s*[^,]+,\s*(\w+)\s*,")
 _ENTRY = re.compile(r"\b\w*TypeDescriptorField\s*\(")
 _OFFSETOF = re.compile(r"offsetof\(\s*[\w:<>]+\s*,\s*([^)]+?)\s*\)")
