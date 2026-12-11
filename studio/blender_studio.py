@@ -25,6 +25,7 @@ bl_info = {
 }
 
 import json
+import os
 import re
 import sys
 import time
@@ -45,6 +46,8 @@ class Studio:
     runners = {}            # scene name -> wizard Runner
     fields_class = None
     last_test = None        # (process, save folder)
+    previews = None         # bpy.utils.previews collection of library thumbnails
+    thumbs = {}             # (library, sno) -> cached preview path, or None
 
     @classmethod
     def load(cls, prefs):
@@ -76,7 +79,10 @@ class Studio:
                 or sno_types.default_types_path()
             if not types:
                 raise ValueError("Settings: the library has no type tables; choose types277.json")
-            cls.gamedata, cls.library_folder = GameData(lib, sno_types.Types(types)), library
+            named = sno_types.Types(types)
+            if not named.named:
+                raise ValueError(sno_types.DECOMP_NEEDED)
+            cls.gamedata, cls.library_folder = GameData(lib, named), library
         return cls.gamedata
 
 
@@ -129,6 +135,65 @@ class D3StudioPreferences(bpy.types.AddonPreferences):
                 self.layout.prop(self, name)
 
 
+# Drawing helpers for a narrow sidebar.
+GROUP_ICONS = {"Actor": "OUTLINER_OB_ARMATURE", "Monster": "GHOST_ENABLED", "Appearance": "MESH_DATA",
+               "Textures": "TEXTURE", "Material": "MATERIAL", "Anim": "ACTION", "AnimSet": "ACTION",
+               "AnimTree": "NODETREE", "Sound": "SOUND", "SoundBank": "SOUND", "GameBalance": "PRESET",
+               "TreasureClass": "FUND", "StringList": "FONT_DATA", "Power": "LIGHT_SUN",
+               "LevelArea": "WORLD", "Worlds": "WORLD", "Scene": "SCENE_DATA"}
+
+
+def group_icon(group):
+    return GROUP_ICONS.get(group, "FILE")
+
+
+def wrap(context, layout, text, icon="NONE", indent=0):
+    """Text broken into lines that fit the sidebar, as labels (the first with `icon`)."""
+    import textwrap
+    width = context.region.width if context.region else 300
+    scale = context.preferences.system.ui_scale or 1
+    chars = max(16, int(width / (7.6 * scale)) - 4 - indent)
+    col = layout.column(align=True)
+    col.scale_y = 0.8
+    for i, line in enumerate(textwrap.wrap(str(text), chars) or [""]):
+        col.label(text=line, icon=icon if i == 0 else "BLANK1" if icon != "NONE" else "NONE")
+    return col
+
+
+def draw_thumbnail(context, layout, row):
+    """The selected file's preview (a texture's picture, an actor's body), made once and
+    cached in the library's thumbnails folder."""
+    if Studio.gamedata is None or Studio.previews is None:
+        return
+    import thumbnails
+    if row.group not in thumbnails.GROUPS:
+        return
+    key = (str(Studio.library_folder), row.sno)
+    if key not in Studio.thumbs:
+        try:
+            Studio.thumbs[key] = thumbnails.cached(Studio.gamedata.lib, row.sno,
+                                                   str(Studio.gamedata.types.path))
+        except (OSError, ValueError, KeyError) as err:
+            print("D3 Studio: no preview:", err)
+            Studio.thumbs[key] = None
+    path = Studio.thumbs[key]
+    if path is None:
+        layout.label(text="No preview for this file", icon="IMAGE_DATA")
+        return
+    name = str(path)
+    if name not in Studio.previews:
+        Studio.previews.load(name, name, "IMAGE")
+    layout.template_icon(icon_value=Studio.previews[name].icon_id, scale=7)
+
+
+def labelled(layout, data, name, text, icon="NONE"):
+    """A property with its label on its own line above, so long values keep their room."""
+    col = layout.column(align=True)
+    col.label(text=text, icon=icon)
+    col.prop(data, name, text="")
+    return col
+
+
 # The wizard's fields, as one Blender property each (built from the declarations).
 def prop_name(shelf, key):
     return f"{shelf}__{key}"
@@ -157,6 +222,9 @@ def make_fields_class():
             elif f.kind == "choice":
                 annotations[name] = EnumProperty(name=label, description=f.help,
                                                  items=[(str(v), str(t), "") for v, t in f.choices])
+            elif f.kind in ("file", "folder"):
+                annotations[name] = StringProperty(name=label, description=f.help,
+                                                   subtype="FILE_PATH" if f.kind == "file" else "DIR_PATH")
             else:   # text, stock ("Name (sno)"), object, action, image (by name)
                 annotations[name] = StringProperty(name=label, description=f.help)
     return type("D3StudioFields", (bpy.types.PropertyGroup,), {"__annotations__": annotations})
@@ -191,6 +259,9 @@ def read_fields(scene, wizard):
         elif f.kind in ("text", "object", "action", "image"):
             if v:
                 values[f.key] = v
+        elif f.kind in ("file", "folder"):
+            if v:
+                values[f.key] = str(Path(bpy.path.abspath(v)).resolve())
         elif f.kind == "float":
             values[f.key] = float(f"{v:.6g}")     # Blender keeps 32-bit floats
         else:
@@ -223,8 +294,26 @@ def context_for(context, wizard):
         tgt = target(prefs)
     except ValueError:
         tgt = None
+    registry, key = registry_for(context)
     return Context(gd, tgt, scene=blender_body.SceneAdapter(context.scene), wizard=wizard,
-                   fps=context.scene.render.fps)
+                   fps=context.scene.render.fps, registry=registry, project_key=key)
+
+
+def registry_for(context):
+    """The work folder's ID registry and this project's key in it, or (None, None)."""
+    from wizard.registry import Registry, RegistryError, project_key
+    prefs = prefs_of(context)
+    if not prefs.work:
+        return None, None
+    state = context.scene.d3_studio
+    try:
+        registry = Registry(Path(bpy.path.abspath(prefs.work)))
+    except (OSError, ValueError, RegistryError):
+        return None, None
+    fields = context.scene.d3_studio_fields
+    shelf = state.project_shelf
+    name = getattr(fields, f"{shelf}__asset_name", "") if shelf else ""
+    return registry, project_key(state.project_file or None, name or shelf or "project")
 
 
 def runner_for(context, create_shelf=None):
@@ -266,7 +355,7 @@ def pull(context, runner):
                 runner.set(f.key, values[f.key])
             except (TypeError, ValueError):
                 pass
-        elif f.kind in ("stock", "text", "object", "action", "image"):
+        elif f.kind in ("stock", "text", "file", "folder", "object", "action", "image"):
             (runner.project.stock if f.kind == "stock" else runner.project.inputs).pop(f.key, None)
 
 
@@ -283,7 +372,8 @@ def show_issues(context, issues):
 class D3StudioRow(bpy.types.PropertyGroup):
     sno: IntProperty()
     group: StringProperty()
-    label: StringProperty()
+    label: StringProperty()     # the file's name
+    note: StringProperty()      # shown on the right: its number, or the field that links it
 
 
 class D3StudioIssue(bpy.types.PropertyGroup):
@@ -291,25 +381,49 @@ class D3StudioIssue(bpy.types.PropertyGroup):
     level: StringProperty()
 
 
+_SHELF_ITEMS = []
+
+
 def shelf_items(self, context):
-    items = [("", "All shelves", "")]
+    # Blender keeps only pointers to a dynamic enum's strings: the list must outlive the call.
+    items = [("ALL", "All shelves", "Every group of the library")]
     try:
         Studio.load(prefs_of(context))
         from wizard import shelves
         items += [(s.key, s.title + ("" if s.ready else " (browse)"), s.summary) for s in shelves.shelves()]
     except Exception:  # noqa: BLE001 - settings not chosen yet
         pass
-    return items
+    if items != _SHELF_ITEMS:
+        _SHELF_ITEMS[:] = items
+    return _SHELF_ITEMS
+
+
+def _result_changed(self, context):
+    load_details(context)
+
+
+def _search_changed(self, context):
+    if self.search or len(self.results):
+        try:
+            run_search(context)
+        except (ValueError, KeyError) as err:
+            self.library_status = str(err)
 
 
 class D3StudioState(bpy.types.PropertyGroup):
-    tab: EnumProperty(items=(("library", "Library", ""), ("wizard", "Wizard", "")))
-    shelf: EnumProperty(name="Shelf", items=shelf_items)
-    search: StringProperty(name="Search", description="A part of a file's name")
+    tab: EnumProperty(items=(("library", "Library", "Browse the stock files of your copy"),
+                             ("wizard", "Wizard", "Make a new asset, step by step")))
+    shelf: EnumProperty(name="Shelf", items=shelf_items, update=_search_changed)
+    search: StringProperty(name="Search", description="A part of a file's name; Enter searches",
+                           update=_search_changed)
     results: CollectionProperty(type=D3StudioRow)
-    result: IntProperty()
+    result: IntProperty(update=_result_changed)
     uses: CollectionProperty(type=D3StudioRow)
+    uses_index: IntProperty()
     used_by: CollectionProperty(type=D3StudioRow)
+    used_by_index: IntProperty()
+    library_status: StringProperty()
+    checked: BoolProperty()     # the current step was checked and has no problems
     project_shelf: StringProperty()
     project_file: StringProperty(name="Project file", subtype="FILE_PATH")
     step: IntProperty()
@@ -320,12 +434,34 @@ class D3StudioState(bpy.types.PropertyGroup):
 
 class D3STUDIO_UL_rows(bpy.types.UIList):
     def draw_item(self, context, layout, data, item, icon, active_data, active_propname, index=0):
-        layout.label(text=item.label)
+        row = layout.row(align=True)
+        row.label(text=item.label, icon=group_icon(item.group))
+        note = row.row()
+        note.alignment = "RIGHT"
+        note.label(text=item.note)
 
 
 def fail(op, err):
     op.report({"ERROR"}, str(err))
     return {"CANCELLED"}
+
+
+def run_search(context):
+    gd = Studio.data(prefs_of(context))
+    from wizard import browse
+    state = context.scene.d3_studio
+    shelf = None if state.shelf in ("", "ALL") else state.shelf
+    rows = browse.entries(gd.lib, shelf, state.search, limit=300)
+    state.results.clear()
+    for r in rows:
+        item = state.results.add()
+        item.sno, item.group = r["sno"], r["group_name"]
+        item.label, item.note = r["name"], str(r["sno"])
+    state.result = 0
+    load_details(context)
+    state.library_status = (f"{len(rows)} files" + (": the first 300, type more to narrow"
+                                                     if len(rows) == 300 else "")
+                            if rows else "Nothing matches: try a shorter search or All shelves")
 
 
 # Library.
@@ -336,20 +472,9 @@ class D3STUDIO_OT_search(bpy.types.Operator):
 
     def execute(self, context):
         try:
-            gd = Studio.data(prefs_of(context))
-            from wizard import browse
-            state = context.scene.d3_studio
-            rows = browse.entries(gd.lib, state.shelf or None, state.search, limit=300)
+            run_search(context)
         except (ValueError, KeyError) as err:
             return fail(self, err)
-        state.results.clear()
-        for r in rows:
-            item = state.results.add()
-            item.sno, item.group = r["sno"], r["group_name"]
-            item.label = f"{r['group_name']}/{r['name']}  ({r['sno']})"
-        state.result = 0
-        load_details(context)
-        state.status = f"{len(rows)} files" + (" (first 300)" if len(rows) == 300 else "")
         return {"FINISHED"}
 
 
@@ -372,7 +497,7 @@ def load_details(context):
     for coll, rows in ((state.uses, d["uses"]), (state.used_by, d["used_by"])):
         for group, name, sno, field in rows:
             item = coll.add()
-            item.sno, item.group, item.label = sno, group, f"{group}/{name}  via {field}"
+            item.sno, item.group, item.label, item.note = sno, group, name, field.split(".")[-1]
     return d
 
 
@@ -403,12 +528,12 @@ class D3STUDIO_OT_export(bpy.types.Operator):
             from export_actor import LibrarySource, bundle
             out = work(prefs, "exports", f"{row.sno}")
             source = LibrarySource(gd.lib, str(gd.types.path))
-            report = bundle(str(row.sno), source, source, out, 0, None)
+            report = bundle(row.label, source, source, out, 0, None)
         except (ValueError, KeyError, OSError) as err:
             return fail(self, err)
         for sub in report["exportedSubobjects"]:
             bpy.ops.import_scene.gltf(filepath=str(out / sub["file"]))
-        context.scene.d3_studio.status = (f"imported {len(report['exportedSubobjects'])} meshes with "
+        context.scene.d3_studio.library_status = (f"imported {len(report['exportedSubobjects'])} meshes with "
                                           f"{report['exportedAnimationCount']} clips from {out}")
         return {"FINISHED"}
 
@@ -425,19 +550,24 @@ class D3STUDIO_OT_new(bpy.types.Operator):
         prefs = prefs_of(context)
         try:
             ensure_fields(prefs)
-            sh = shelves.shelf(self.shelf or context.scene.d3_studio.shelf or "monster")
+            chosen = context.scene.d3_studio.shelf
+            sh = shelves.shelf(self.shelf or (chosen if chosen not in ("", "ALL") else "monster"))
         except (ValueError, KeyError) as err:
             return fail(self, err)
         if not sh.ready:
             return fail(self, f"The {sh.title} wizard is coming later (roadmap phase {sh.phase})")
         state = context.scene.d3_studio
         state.step = 0
+        state.status = ""
+        state.checked = False
         runner = runner_for(context, sh.key)
         row = selected(context)
         if self.like_selected and row is not None:
-            start = next((f for f in sh.wizard.steps[0].fields if f.kind == "stock" and f.group == row.group), None)
-            if start is not None:
-                runner.set(start.key, Studio.gamedata.ref(row.group, row.sno))
+            from wizard import browse
+            start = next((f for f in sh.wizard.steps[0].fields if f.kind == "stock"), None)
+            sno = browse.related(Studio.gamedata.lib, row.sno, start.group) if start else None
+            if sno is not None:
+                runner.set(start.key, Studio.gamedata.ref(start.group, sno))
                 runner.fill_defaults()
                 write_fields(context.scene, sh.wizard, runner.values)
         state.tab = "wizard"
@@ -462,12 +592,17 @@ class D3STUDIO_OT_pick_stock(bpy.types.Operator):
         runner = runner_for(context)
         f = runner.wizard.field(self.key)
         try:
-            rows = Studio.data(prefs_of(context)).lib.group(f.group)
+            rows = Studio.data(prefs_of(context)).choices(f.group)
         except (ValueError, KeyError) as err:
             return fail(self, err)
-        rows.sort(key=lambda r: r["name"].lower())
-        D3STUDIO_OT_pick_stock._items = [(f"{r['name']} ({r['sno']})", f"{r['name']} ({r['sno']})", "")
-                                         for r in rows[:6000]]
+        # A row's number is its GameBalance file's, so the same name can come twice: keep one.
+        seen, items = set(), []
+        for name, sno in rows:
+            text = f"{name} ({sno})"
+            if text not in seen:
+                seen.add(text)
+                items.append((text, text, ""))
+        D3STUDIO_OT_pick_stock._items = items[:8000]
         context.window_manager.invoke_search_popup(self)
         return {"FINISHED"}
 
@@ -499,6 +634,12 @@ class D3STUDIO_OT_step(bpy.types.Operator):
             moved = runner.next()
             issues = runner.issues
             if moved:
+                pg = context.scene.d3_studio_fields
+                for key in runner.cleared - set(runner.values):
+                    f = runner.wizard.field(key)
+                    if f.kind in ("stock", "text", "file", "folder", "object", "action", "image"):
+                        setattr(pg, prop_name(runner.wizard.shelf, key), "")
+                runner.cleared.clear()
                 write_fields(context.scene, runner.wizard, runner.values)
         elif self.direction == "back":
             runner.back()
@@ -507,7 +648,9 @@ class D3STUDIO_OT_step(bpy.types.Operator):
             issues = runner.check()
         else:
             issues = runner.validate_all()
-        context.scene.d3_studio.step = runner.index
+        state = context.scene.d3_studio
+        state.step = runner.index
+        state.checked = self.direction in ("check", "all") and not any(i.level == "error" for i in issues)
         show_issues(context, issues)
         save_project(context, runner)
         return {"FINISHED"}
@@ -542,7 +685,16 @@ class D3STUDIO_OT_save(bpy.types.Operator):
             runner.project.save(path)
         except (ValueError, OSError) as err:
             return fail(self, err)
+        registry, old = registry_for(context)
         context.scene.d3_studio.project_file = str(path)
+        if registry is not None and registry.block(old):
+            # The block the project took before it had this file is its own still.
+            from wizard.registry import project_key
+            registry.rename(old, project_key(path))
+            try:
+                registry.save()
+            except (OSError, ValueError):
+                pass
         return {"FINISHED"}
 
 
@@ -591,12 +743,18 @@ def stage(op, context):
         folder = work(prefs, "bodies", name)
         blender_body.export_for(module.BODY, runner.values, context.scene, folder)
         body = module.load_body(folder)
+    elif getattr(module, "SCENE", None):
+        import blender_body
+        folder = work(prefs, "bodies", name)
+        blender_body.export_scene(module.SCENE, runner.values, context.scene, folder)
+        body = module.load_body(folder)
     writer = runner.wizard.writer(runner.project, gd, target(prefs), body)
     found = writer.issues()
     show_issues(context, found)
     if any(i.level == "error" for i in found):
         raise ValueError("the new files collide with the game's: see the list")
-    out = writer.stage(work(prefs, "overlays", f"{name}-{prefs.build_kind}"))
+    registry, key = registry_for(context)
+    out = writer.stage(work(prefs, "overlays", f"{name}-{prefs.build_kind}"), registry, key)
     save_project(context, runner)
     context.scene.d3_studio.last_overlay = str(out)
     context.scene.d3_studio.status = f"staged {len(writer.planned())} new files in {out}"
@@ -651,102 +809,168 @@ class D3STUDIO_PT_main(bpy.types.Panel):
         prefs = prefs_of(context)
         if not prefs.studio or not prefs.library or not prefs.work:
             box = layout.box()
-            box.label(text="Choose the studio checkout, your library", icon="INFO")
-            box.label(text="and a work folder in the add-on's settings.")
-            for name in ("studio", "library", "work"):
-                box.prop(prefs, name)
+            wrap(context, box, "To begin, choose your studio checkout, the library you indexed "
+                 "from your own copy, and a work folder outside any Git checkout.", icon="INFO")
+            for name, text in (("studio", "Studio checkout"), ("library", "Library"),
+                               ("work", "Work folder")):
+                labelled(box, prefs, name, text)
+            wrap(context, box, "The rest (game build, PS4 pack) is in Edit > Preferences > "
+                 "Add-ons > D3 Studio.")
             return
         layout.row().prop(state, "tab", expand=True)
         if state.tab == "library":
             self.draw_library(context, layout, state)
         else:
             self.draw_wizard(context, layout, state)
-        if state.status:
-            layout.label(text=state.status, icon="INFO")
 
     def draw_library(self, context, layout, state):
-        layout.prop(state, "shelf")
+        layout.prop(state, "shelf", text="")
         row = layout.row(align=True)
-        row.prop(state, "search", text="")
-        row.operator("d3studio.search", text="", icon="VIEWZOOM")
+        row.prop(state, "search", text="", icon="VIEWZOOM", placeholder="Search names") \
+            if bpy.app.version >= (4, 1, 0) else row.prop(state, "search", text="", icon="VIEWZOOM")
+        row.operator("d3studio.search", text="", icon="FILE_REFRESH")
+        if not len(state.results):
+            wrap(context, layout.box(), state.library_status or
+                 "Type part of a name (Skeleton, Sword, Goatman) and press Enter, or the button "
+                 "beside the box to list the whole shelf.", icon="INFO")
+            return
         layout.template_list("D3STUDIO_UL_rows", "results", state, "results", state, "result", rows=8)
+        if state.library_status:
+            wrap(context, layout, state.library_status)
         row = selected(context)
         if row is None:
             return
         box = layout.box()
-        box.label(text=row.label)
-        box.operator("d3studio.details", icon="OUTLINER")
-        if len(state.uses):
-            box.label(text="Uses:")
-            box.template_list("D3STUDIO_UL_rows", "uses", state, "uses", state, "result", rows=3)
-        if len(state.used_by):
-            box.label(text="Used by:")
-            box.template_list("D3STUDIO_UL_rows", "used_by", state, "used_by", state, "result", rows=3)
+        head = box.row()
+        head.label(text=row.label, icon=group_icon(row.group))
+        box.label(text=f"{row.group} {row.sno}")
+        draw_thumbnail(context, box, row)
+        if len(state.uses) or len(state.used_by):
+            if len(state.uses):
+                box.label(text="Uses")
+                box.template_list("D3STUDIO_UL_rows", "uses", state, "uses", state, "uses_index", rows=3)
+            if len(state.used_by):
+                box.label(text="Used by")
+                box.template_list("D3STUDIO_UL_rows", "used_by", state, "used_by", state,
+                                  "used_by_index", rows=3)
+        elif Studio.gamedata is not None:
+            from wizard import browse
+            if not browse.has_graph(Studio.gamedata.lib):
+                wrap(context, box, "Run `library.py refs` on the library to see what this file "
+                     "uses and what uses it.")
+        col = box.column(align=True)
         if row.group == "Actor":
-            box.operator("d3studio.export_to_blender", icon="IMPORT")
+            col.operator("d3studio.export_to_blender", icon="IMPORT")
         try:
             from wizard import shelves
             key = shelves.shelf_of_group(row.group)
+            if state.shelf not in ("", "ALL"):
+                key = state.shelf
             sh = shelves.shelf(key) if key else None
         except Exception:  # noqa: BLE001
             sh = None
         if sh is not None:
             if sh.ready:
-                op = box.operator("d3studio.new_project", text=f"Make a {sh.title.lower()} like this",
+                op = col.operator("d3studio.new_project", text=f"Make a {sh.title.lower()} like this",
                                   icon="ADD")
                 op.shelf, op.like_selected = sh.key, True
             else:
-                box.label(text=f"{sh.title} wizard: coming later (phase {sh.phase})")
+                wrap(context, box, f"{sh.title} wizard: coming in roadmap phase {sh.phase}")
 
     def draw_wizard(self, context, layout, state):
         row = layout.row(align=True)
-        op = row.operator("d3studio.new_project", icon="ADD")
-        op.shelf = state.shelf or "monster"
-        row.operator("d3studio.open_project", text="", icon="FILE_FOLDER")
-        row.operator("d3studio.save_project", text="", icon="FILE_TICK")
+        op = row.operator("d3studio.new_project", text="New", icon="ADD")
+        op.shelf = state.shelf if state.shelf not in ("", "ALL") else "monster"
+        row.operator("d3studio.open_project", text="Open", icon="FILE_FOLDER")
+        row.operator("d3studio.save_project", text="Save", icon="FILE_TICK")
         if not state.project_shelf or Studio.fields_class is None:
-            layout.label(text="Pick a shelf in Library, then New")
+            wrap(context, layout.box(), "Pick a shelf in the Library tab, then New, or select a "
+                 "stock file there and Make one like it.", icon="INFO")
             return
         runner = Studio.runners.get(context.scene.name) or runner_for(context)
         wizard = runner.wizard
-        step = wizard.steps[min(state.step, len(wizard.steps) - 1)]
-        layout.label(text=f"{wizard.title}: step {state.step + 1} of {len(wizard.steps)}", icon="SEQUENCE")
+        index = min(state.step, len(wizard.steps) - 1)
+        step = wizard.steps[index]
+        last = index == len(wizard.steps) - 1
+        if state.project_file:
+            layout.label(text=Path(state.project_file).name, icon="FILE")
+        head = layout.row(align=True)
+        head.label(text=f"{wizard.title} · step {index + 1} of {len(wizard.steps)}")
+        dots = head.row(align=True)
+        dots.alignment = "RIGHT"
+        dots.scale_x = 0.8
+        for i in range(len(wizard.steps)):
+            dots.label(text="", icon="RADIOBUT_ON" if i <= index else "RADIOBUT_OFF")
         box = layout.box()
-        box.label(text=step.title)
+        box.label(text=step.title, icon="FORWARD" if not last else "CHECKMARK")
         if step.help:
-            box.label(text=step.help)
+            wrap(context, box, step.help)
         pg = context.scene.d3_studio_fields
         values = read_fields(context.scene, wizard)
+        problems = {i.text.split(":", 1)[0] for i in state.issues}
         for f in step.fields:
             if not f.shown(values):
                 continue
             name = prop_name(wizard.shelf, f.key)
+            col = box.column(align=True)
+            col.separator(factor=0.5)
+            icon = "ERROR" if f.key in problems else "NONE"
             if f.kind in ("object", "action", "image"):
-                box.prop_search(pg, name, bpy.data, {"object": "objects", "action": "actions",
-                                                     "image": "images"}[f.kind])
+                col.label(text=f.label, icon=icon)
+                col.prop_search(pg, name, bpy.data, {"object": "objects", "action": "actions",
+                                                     "image": "images"}[f.kind], text="")
             elif f.kind == "stock":
-                r = box.row(align=True)
-                r.prop(pg, name)
+                col.label(text=f.label, icon=icon)
+                r = col.row(align=True)
+                r.prop(pg, name, text="")
                 r.operator("d3studio.pick_stock", text="", icon="VIEWZOOM").key = f.key
+            elif f.kind in ("text", "file", "folder", "choice"):
+                col.label(text=f.label, icon=icon)
+                col.prop(pg, name, text="")
             else:
-                box.prop(pg, name)
-        if not step.fields:
-            # The review step: what will be written.
+                col.prop(pg, name, text=f.label, icon=icon)
+            if f.help:
+                wrap(context, col, f.help, indent=2).enabled = False
+        if last:
+            # The review: what will be written.
             try:
                 writer = wizard.writer(runner.project, Studio.gamedata, target(prefs_of(context)))
-                for group, sno, name in writer.planned():
-                    box.label(text=f"{group} {sno}  {name}")
+                planned = writer.planned()
+                stem = os.path.commonprefix([n for _, _, n in planned]).rstrip("_") if planned else ""
+                wrap(context, box, f"{len(planned)} new files" + (f", each named {stem}…"
+                                                                    if stem and len(planned) > 1 else ""),
+                     icon="FILE_NEW")
+                for group, sno, name in planned:
+                    r = box.row(align=True)
+                    part = name[len(stem):].strip("_") if stem and len(planned) > 1 else name
+                    r.label(text=f"{part.replace('_', ' ')} ({group})" if part else group,
+                            icon=group_icon(group))
+                    n = r.row()
+                    n.alignment = "RIGHT"
+                    n.label(text=str(sno))
             except Exception as err:  # noqa: BLE001
-                box.label(text=str(err), icon="ERROR")
+                wrap(context, box, str(err), icon="ERROR")
         for issue in state.issues:
-            layout.label(text=issue.text, icon="ERROR" if issue.level == "error" else "INFO")
+            wrap(context, layout, issue.text, icon="ERROR" if issue.level == "error" else "INFO")
+        if state.checked and not len(state.issues):
+            layout.label(text="This step looks good", icon="CHECKMARK")
         row = layout.row(align=True)
-        row.operator("d3studio.step", text="Back", icon="TRIA_LEFT").direction = "back"
-        row.operator("d3studio.step", text="Validate", icon="CHECKMARK").direction = "check"
-        row.operator("d3studio.step", text="Next", icon="TRIA_RIGHT").direction = "next"
-        row = layout.row(align=True)
-        row.operator("d3studio.stage", icon="EXPORT")
-        row.operator("d3studio.test", icon="PLAY")
+        back = row.row(align=True)
+        back.enabled = index > 0
+        back.operator("d3studio.step", text="Back", icon="TRIA_LEFT").direction = "back"
+        row.operator("d3studio.step", text="Check", icon="CHECKMARK").direction = "check" if not last else "all"
+        nxt = row.row(align=True)
+        nxt.enabled = not last
+        nxt.operator("d3studio.step", text="Next", icon="TRIA_RIGHT").direction = "next"
+        if last:
+            col = layout.column(align=True)
+            col.scale_y = 1.4
+            col.operator("d3studio.stage", text="Stage files", icon="EXPORT")
+            col.operator("d3studio.test", text="Test in game", icon="PLAY")
+        if state.status:
+            wrap(context, layout, state.status, icon="INFO")
+        if state.last_overlay and last:
+            wrap(context, layout, f"Overlay: {state.last_overlay}")
 
 
 CLASSES = (D3StudioPreferences, D3StudioRow, D3StudioIssue, D3StudioState, D3STUDIO_UL_rows,
@@ -759,6 +983,8 @@ def register():
     for c in CLASSES:
         bpy.utils.register_class(c)
     bpy.types.Scene.d3_studio = PointerProperty(type=D3StudioState)
+    from bpy.utils import previews
+    Studio.previews = previews.new()
     try:
         ensure_fields(bpy.context.preferences.addons[ADDON].preferences)
     except Exception:  # noqa: BLE001 - before the settings are chosen; New builds them
@@ -771,5 +997,9 @@ def unregister():
         bpy.utils.unregister_class(Studio.fields_class)
         Studio.fields_class = None
     del bpy.types.Scene.d3_studio
+    if Studio.previews is not None:
+        from bpy.utils import previews
+        previews.remove(Studio.previews)
+        Studio.previews = None
     for c in reversed(CLASSES):
         bpy.utils.unregister_class(c)

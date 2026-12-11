@@ -11,9 +11,11 @@ from .project import Project
 
 
 class Context:
-    def __init__(self, gamedata=None, target=None, scene=None, body=None, wizard=None, fps=30):
+    def __init__(self, gamedata=None, target=None, scene=None, body=None, wizard=None, fps=30,
+                 registry=None, project_key=None):
         self.gamedata, self.target, self.scene, self.body = gamedata, target, scene, body
         self.wizard, self.fps = wizard, fps
+        self.registry, self.project_key = registry, project_key  # registry.Registry, its key
         self._monsters = {}
 
     # The library.
@@ -50,6 +52,30 @@ class Context:
         except KeyError:
             return None
 
+    # New IDs.
+    def id_taken(self, sno):
+        """Whether the game or the build already has `sno` in any group a shelf writes."""
+        if self.gamedata is None:
+            return False
+        from .overlay import Known
+        known = Known(self.gamedata, self.target) if self.target is not None else None
+        for group in ("Actor", "Appearance", "Anim", "AnimSet", "Monster", "Textures", "GameBalance",
+                      "Material", "SoundBank", "Sound"):
+            if known.has_id(group, sno) if known else self.gamedata.has_id(group, sno):
+                return True
+        return False
+
+    def next_id(self, count, fallback):
+        """The first ID of a free block of `count` (the registry's), or `fallback`."""
+        if self.registry is None:
+            return fallback
+        return self.registry.next_free(count, self.project_key, taken=self.id_taken)
+
+    def id_issue(self, first, count):
+        if self.registry is None:
+            return None
+        return self.registry.issue(first, count, self.project_key)
+
     # The Blender scene.
     def scene_has(self, kind, name):
         return True if self.scene is None else self.scene.has(kind, name)
@@ -59,6 +85,12 @@ class Context:
 
     def marker_frame(self, word):
         return self.scene.marker_frame(word) if self.scene is not None else None
+
+    def image_size(self, name):
+        """(width, height) of a Blender image by name, or None (no scene, or no such image)."""
+        if self.scene is not None and hasattr(self.scene, "image_size"):
+            return self.scene.image_size(name)
+        return None
 
     def body_issues(self, values):
         if self.scene is not None:

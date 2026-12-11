@@ -233,6 +233,24 @@ def open_copy(path, platform=None, locale="enUS"):
     return Copy(platform, folders, archives, path)
 
 
+def languages(path, platform=None):
+    """The languages the copy at `path` has (["deDE", "enUS", ...]): its language archives."""
+    found, folders = detect(path)
+    platform = platform or found
+    sources = [os.path.join(f, "CPKs") for f in folders]
+    sources += [os.path.join(f, "Update", "CPKs") for f in folders]
+    if platform == "switch":
+        from ps4game import language_pack_folders
+        sources += [p for f in folders for p in language_pack_folders(f)]
+    found = set()
+    for folder in sources:
+        for name in _listdir(folder):
+            m = LOCALE_PREFIX.match(name[:-4]) if name.lower().endswith(".cpk") else None
+            if m:
+                found.add(m.group(1))
+    return sorted(found)
+
+
 def sno_path(group, name):
     folder, ext = GROUPS[group]
     return f"{folder}\\{name}{ext}"

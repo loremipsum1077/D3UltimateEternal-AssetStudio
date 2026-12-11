@@ -254,7 +254,7 @@ class Shelves(unittest.TestCase):
         keys = [s.key for s in shelves.shelves()]
         self.assertEqual(keys, ["monster", "item", "look", "animation", "sound", "effect", "skill", "place"])
         ready = [s.key for s in shelves.shelves() if s.ready]
-        self.assertEqual(ready, ["monster"])
+        self.assertEqual(ready, ["monster", "item", "look", "animation", "sound"])
         self.assertEqual(shelves.shelf_of_group("AnimTree"), "animation")
         self.assertEqual(shelves.shelf_of_group("TreasureClass"), "monster")
         self.assertIsNone(shelves.shelf_of_group("NoSuchGroup"))

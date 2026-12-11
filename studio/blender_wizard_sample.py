@@ -1,12 +1,15 @@
-"""Make a sample monster only through the D3 Studio add-on, as a user would click it.
+"""Make a sample through the D3 Studio add-on only, as a user would click it.
 
-    blender -b "Cinder Wisp.blend" --python blender_wizard_sample.py -- SETTINGS.json [--test]
+    blender -b "Cinder Wisp.blend" --python blender_wizard_sample.py -- SETTINGS.json
+        [--shelf monster] [--image PICTURE.png ...] [--test]
 
 SETTINGS.json holds the add-on's settings (studio, recomp, library, game, build_kind, pack,
 work) and the sample's answers ({"answers": {field: value}}), for example the Cinder Wisp's
-(blender_cinder_wisp.py makes its scene). The script enables the add-on, presses New on the
-Monster shelf, fills each step's fields and presses Next through every step, then Stage, or
-with --test "Stage and test in game", and waits for the test's commands to reach the game.
+(blender_cinder_wisp.py makes its scene). --image opens a picture in Blender first, as the
+Image Editor's Open does (named by its file name), for an image field. The script enables the
+add-on, presses New on the shelf, fills each step's fields and presses Next through every step,
+then Stage, or with --test "Stage and test in game", and waits for the test's commands to
+reach the game.
 Run it with a Blender profile of its own (BLENDER_USER_SCRIPTS, BLENDER_USER_CONFIG) so your
 own settings are not touched. Nothing is written inside a Git checkout.
 """
@@ -20,6 +23,10 @@ import bpy
 args = sys.argv[sys.argv.index("--") + 1:]
 settings = json.loads(Path(args[0]).read_text())
 test = "--test" in args
+shelf = args[args.index("--shelf") + 1] if "--shelf" in args else "monster"
+for i, a in enumerate(args):
+    if a == "--image":
+        bpy.data.images.load(str(Path(args[i + 1]).resolve()))
 
 if "d3_studio" not in bpy.context.preferences.addons:
     try:
@@ -36,8 +43,8 @@ for key in ("studio", "recomp", "library", "types", "game", "build_kind", "pack"
 
 scene = bpy.context.scene
 state = scene.d3_studio
-state.shelf = "monster"
-assert bpy.ops.d3studio.new_project(shelf="monster") == {"FINISHED"}
+state.shelf = shelf
+assert bpy.ops.d3studio.new_project(shelf=shelf) == {"FINISHED"}
 studio = sys.modules["d3_studio"]
 runner = studio.Studio.runners[scene.name]
 answers = settings["answers"]
@@ -53,7 +60,7 @@ def fill(step):
             v = studio.stock_text(ref)
         elif f.kind == "choice":
             v = str(v)
-        setattr(scene.d3_studio_fields, studio.prop_name("monster", f.key), v)
+        setattr(scene.d3_studio_fields, studio.prop_name(shelf, f.key), v)
 
 
 for i, step in enumerate(runner.wizard.steps):

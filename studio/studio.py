@@ -42,7 +42,10 @@ def open_data(args):
     types = args.types or lib.meta.get("types") or sno_types.default_types_path()
     if not types:
         raise SystemExit("no type tables: pass --types or index the library with --types")
-    return GameData(lib, sno_types.Types(types))
+    named = sno_types.Types(types)
+    if not named.named:
+        raise ValueError(sno_types.DECOMP_NEEDED)
+    return GameData(lib, named)
 
 
 def context(args, wizard):
@@ -51,7 +54,12 @@ def context(args, wizard):
     body = None
     if getattr(args, "body", None):
         body = importlib.import_module(f"wizard.{wizard.shelf}").load_body(args.body)
-    return Context(gd, target, body=body, wizard=wizard)
+    from wizard.registry import Registry, project_key
+    project = getattr(args, "project", None)
+    folder = getattr(args, "work", None) or (Path(project).expanduser().resolve().parent if project else None)
+    registry = Registry(folder) if folder else None
+    key = project_key(project) if project else None
+    return Context(gd, target, body=body, wizard=wizard, registry=registry, project_key=key)
 
 
 def assign(project, wizard, pairs, ctx):
@@ -62,7 +70,11 @@ def assign(project, wizard, pairs, ctx):
             if ctx is None or ctx.gamedata is None:
                 raise SystemExit(f"{key}: give --library to pick a stock {f.group}")
             name = value.split("/", 1)[-1]
-            value = ctx.gamedata.ref(f.group, int(name) if name.isdigit() else name)
+            try:
+                value = ctx.gamedata.ref(f.group, int(name) if name.isdigit() else name)
+            except KeyError:
+                raise SystemExit(f"{key}: no {f.group} file named {name!r} in the library "
+                                 f"(library.py search finds names)") from None
             project.stock[key] = value
         elif f.kind in ("int", "frame"):
             project.inputs[key] = int(value)
@@ -105,6 +117,8 @@ def main(argv=None):
         s.add_argument("--build", choices=("ps4", "switch"))
         s.add_argument("--pack", help="the PS4 pack folder, for --build ps4")
         s.add_argument("--body", help="a body exported from Blender")
+        s.add_argument("--work", help="your work folder, where the ID registry (id_registry.json) "
+                       "keeps every project's IDs (default: the project file's folder)")
 
     s = sub.add_parser("new")
     s.add_argument("shelf")
@@ -170,7 +184,7 @@ def main(argv=None):
     if args.cmd == "validate" or any(i.level == "error" for i in issues):
         return report(issues)
     writer = wizard.writer(project, ctx.gamedata, ctx.target, ctx.body)
-    out = writer.stage(args.out)
+    out = writer.stage(args.out, ctx.registry, ctx.project_key)
     say(f"staged {len(writer.planned())} new files in {out}")
     return 0
 

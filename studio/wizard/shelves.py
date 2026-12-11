@@ -15,26 +15,36 @@ class Shelf:
     summary: str
     phase: int               # the roadmap phase that brings its wizard
     wizard: object = None    # a model.Wizard, set by the shelf's module
+    only: tuple = ()         # (group, other group): the browser lists a file of `group` only
+                             # if it uses a file of `other group` (an Actor with a Monster)
 
     @property
     def ready(self):
         return self.wizard is not None and self.wizard.writer is not None
 
 
-def _monster():
-    from .monster import WIZARD
-    return WIZARD
+# The shelves with a wizard, and the module (in this package) that declares it as WIZARD.
+WIZARDS = {"monster": "monster", "look": "look", "item": "item", "animation": "animation", "sound": "sound"}
+
+
+def _wizard(key):
+    import importlib
+    name = WIZARDS.get(key)
+    return importlib.import_module(f"{__package__}.{name}").WIZARD if name else None
 
 
 _SHELVES = (
     Shelf("monster", "Monster", ("Monster", "Actor", "TreasureClass"),
-          "A new monster: body, rig and clips from Blender, stats, family, drops, a zone", 2),
+          "A new monster: body, rig and clips from Blender, stats, family, drops, a zone", 2,
+          only=(("Actor", "Monster"),)),
     Shelf("item", "Item", ("GameBalance", "Recipe", "TreasureClass"),
           "A new item: name, slot, affixes, rarity, where it drops", 3),
-    Shelf("look", "Look", ("Appearance", "Textures", "Material"),
-          "A new look or reskin for an existing actor", 3),
-    Shelf("animation", "Animation", ("Anim", "AnimSet", "AnimTree"),
-          "New or edited animations on a stock rig", 3),
+    Shelf("look", "Look", ("Actor", "Appearance", "Textures", "Material"),
+          "A stock actor or item with new maps or a reshaped body, added beside it", 3,
+          only=(("Actor", "Appearance"),)),
+    Shelf("animation", "Animation", ("Anim", "AnimSet", "AnimTree", "Actor"),
+          "New or edited animations on a stock rig", 3,
+          only=(("Actor", "AnimSet"),)),
     Shelf("sound", "Sound", ("Sound", "SoundBank", "Music", "AmbientSound"),
           "New sounds in a bank, for actors, powers and places", 3),
     Shelf("effect", "Effect", ("Particle", "EffectGroup", "Rope", "Trail", "Light"),
@@ -50,8 +60,7 @@ def shelves():
     """Every shelf, with its wizard where one exists."""
     out = []
     for s in _SHELVES:
-        wizard = _monster() if s.key == "monster" else None
-        out.append(Shelf(s.key, s.title, s.groups, s.summary, s.phase, wizard))
+        out.append(Shelf(s.key, s.title, s.groups, s.summary, s.phase, _wizard(s.key), s.only))
     return out
 
 
