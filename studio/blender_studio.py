@@ -219,6 +219,9 @@ def make_fields_class():
             elif f.kind == "choice":
                 annotations[name] = EnumProperty(name=label, description=f.help,
                                                  items=[(str(v), str(t), "") for v, t in f.choices])
+            elif f.kind in ("file", "folder"):
+                annotations[name] = StringProperty(name=label, description=f.help,
+                                                   subtype="FILE_PATH" if f.kind == "file" else "DIR_PATH")
             else:   # text, stock ("Name (sno)"), object, action, image (by name)
                 annotations[name] = StringProperty(name=label, description=f.help)
     return type("D3StudioFields", (bpy.types.PropertyGroup,), {"__annotations__": annotations})
@@ -253,6 +256,9 @@ def read_fields(scene, wizard):
         elif f.kind in ("text", "object", "action", "image"):
             if v:
                 values[f.key] = v
+        elif f.kind in ("file", "folder"):
+            if v:
+                values[f.key] = str(Path(bpy.path.abspath(v)).resolve())
         elif f.kind == "float":
             values[f.key] = float(f"{v:.6g}")     # Blender keeps 32-bit floats
         else:
@@ -346,7 +352,7 @@ def pull(context, runner):
                 runner.set(f.key, values[f.key])
             except (TypeError, ValueError):
                 pass
-        elif f.kind in ("stock", "text", "object", "action", "image"):
+        elif f.kind in ("stock", "text", "file", "folder", "object", "action", "image"):
             (runner.project.stock if f.kind == "stock" else runner.project.inputs).pop(f.key, None)
 
 
@@ -903,7 +909,7 @@ class D3STUDIO_PT_main(bpy.types.Panel):
                 r = col.row(align=True)
                 r.prop(pg, name, text="")
                 r.operator("d3studio.pick_stock", text="", icon="VIEWZOOM").key = f.key
-            elif f.kind in ("text", "choice"):
+            elif f.kind in ("text", "file", "folder", "choice"):
                 col.label(text=f.label, icon=icon)
                 col.prop(pg, name, text="")
             else:

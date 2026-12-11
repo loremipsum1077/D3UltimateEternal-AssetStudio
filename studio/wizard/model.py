@@ -9,6 +9,7 @@ Field kinds:
     stock                               a stock game file of `group`, picked from the library
     object, action, image               a Blender armature or mesh, action, or image, by name
     frame                               a frame number in a Blender action
+    file, folder                        a path on disk (Blender shows a file or folder picker)
 
 `default` may be a value or a function of the wizard's context and the values so far (a
 default taken from the chosen stock asset, say). `when` hides a field unless it returns true.
@@ -16,7 +17,7 @@ default taken from the chosen stock asset, say). `when` hides a field unless it 
 from dataclasses import dataclass, field
 import math
 
-KINDS = {"text", "int", "float", "bool", "choice", "stock", "object", "action", "image", "frame"}
+KINDS = {"text", "file", "folder", "int", "float", "bool", "choice", "stock", "object", "action", "image", "frame"}
 
 
 @dataclass(frozen=True)

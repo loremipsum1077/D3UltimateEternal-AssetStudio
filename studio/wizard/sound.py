@@ -53,7 +53,7 @@ PLAY_ON = (("animation", "A frame of an Animation project's clip"), ("none", "No
 
 STEPS = (
     Step("start", "The sound", (
-        Field("sound_file", "Sound file", "text",
+        Field("sound_file", "Sound file", "file",
               check=_check_file, help="A WAV, FLAC, MP3 or Ogg file; mono or stereo"),
         Field("like", "Falloff like", "stock", group="Sound",
               default=lambda ctx, v: ctx.stock_ref("Sound", "Monster_SkeletonAttack") if ctx else None,
@@ -70,7 +70,7 @@ STEPS = (
     )),
     Step("trigger", "What plays it", (
         Field("play_on", "Played by", "choice", choices=PLAY_ON, default="animation"),
-        Field("anim_overlay", "Animation project's overlay", "text", required=False,
+        Field("anim_overlay", "Animation project's overlay", "folder", required=False,
               when=lambda v: v.get("play_on", "animation") == "animation", check=_check_overlay,
               help="The folder Stage files wrote for an Animation project"),
         Field("frame", "At frame", "frame", default=0, minimum=0, maximum=254,
