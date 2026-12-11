@@ -381,7 +381,11 @@ class D3StudioIssue(bpy.types.PropertyGroup):
     level: StringProperty()
 
 
+_SHELF_ITEMS = []
+
+
 def shelf_items(self, context):
+    # Blender keeps only pointers to a dynamic enum's strings: the list must outlive the call.
     items = [("ALL", "All shelves", "Every group of the library")]
     try:
         Studio.load(prefs_of(context))
@@ -389,7 +393,9 @@ def shelf_items(self, context):
         items += [(s.key, s.title + ("" if s.ready else " (browse)"), s.summary) for s in shelves.shelves()]
     except Exception:  # noqa: BLE001 - settings not chosen yet
         pass
-    return items
+    if items != _SHELF_ITEMS:
+        _SHELF_ITEMS[:] = items
+    return _SHELF_ITEMS
 
 
 def _result_changed(self, context):
