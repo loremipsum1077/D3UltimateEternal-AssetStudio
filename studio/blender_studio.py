@@ -79,7 +79,10 @@ class Studio:
                 or sno_types.default_types_path()
             if not types:
                 raise ValueError("Settings: the library has no type tables; choose types277.json")
-            cls.gamedata, cls.library_folder = GameData(lib, sno_types.Types(types)), library
+            named = sno_types.Types(types)
+            if not named.named:
+                raise ValueError(sno_types.DECOMP_NEEDED)
+            cls.gamedata, cls.library_folder = GameData(lib, named), library
         return cls.gamedata
 
 

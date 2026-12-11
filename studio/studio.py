@@ -42,7 +42,10 @@ def open_data(args):
     types = args.types or lib.meta.get("types") or sno_types.default_types_path()
     if not types:
         raise SystemExit("no type tables: pass --types or index the library with --types")
-    return GameData(lib, sno_types.Types(types))
+    named = sno_types.Types(types)
+    if not named.named:
+        raise ValueError(sno_types.DECOMP_NEEDED)
+    return GameData(lib, named)
 
 
 def context(args, wizard):

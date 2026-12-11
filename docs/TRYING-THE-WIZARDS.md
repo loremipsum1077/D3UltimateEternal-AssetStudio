@@ -72,7 +72,7 @@ game as an actor of its own beside the stock one.
 
 ```sh
 python3 studio/studio.py new look ~/work/sword.d3studio.json --library ~/d3-library/switch \
-  --set start_from=Sword_norm_base_01 --set asset_name=EmberSword --set map1_stock=Sword_norm_base_01_diff --set map1=map1
+  --set start_from=Sword_norm_base_01 --set asset_name=EmberSword --set map1_from=Sword_norm_base_01_diff --set map1=map1
 python3 studio/studio.py stage ~/work/sword.d3studio.json --library ~/d3-library/switch --build switch \
   --body ~/work/sword-body --out ~/work/sword-overlay        # sword-body/map1.png is the picture
 ```

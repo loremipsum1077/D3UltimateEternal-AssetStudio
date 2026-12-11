@@ -89,6 +89,7 @@ class Types:
         for name, entries in self.by_name.items():
             self.types.setdefault(name, entries[0])
         names = decomp_field_names(decomp) if decomp is not False else {}
+        self.named = bool(names)
         for name, entries in self.by_name.items():
             for entry in entries:
                 members = None
@@ -135,10 +136,18 @@ class Types:
         return max(entries, key=lambda e: e["size"])["key"]
 
 
+DECOMP_NEEDED = ("the wizards need the field names from NSDiablo3Decomp: clone "
+                 "https://github.com/loremipsum1077/NSDiablo3Decomp next to NSD3Recomp, or set "
+                 "D3_DECOMP_DIR to its folder")
+
+
 def find_decomp():
-    """The NSDiablo3Decomp folder: D3_DECOMP_DIR, else a sibling folder, else None."""
+    """The NSDiablo3Decomp folder: D3_DECOMP_DIR, else a folder of that name beside this
+    repository or beside NSD3Recomp (D3_RECOMP_DIR), else None."""
     here = Path(__file__).resolve().parents[1]
-    for candidate in (os.environ.get("D3_DECOMP_DIR"), here.parent / "NSDiablo3Decomp"):
+    recomp = os.environ.get("D3_RECOMP_DIR")
+    for candidate in (os.environ.get("D3_DECOMP_DIR"), here.parent / "NSDiablo3Decomp",
+                      Path(recomp).resolve().parent / "NSDiablo3Decomp" if recomp else None):
         if candidate and (Path(candidate) / "src" / "X").is_dir():
             return Path(candidate)
     return None
