@@ -29,6 +29,7 @@ from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import game_copy  # noqa: E402
 import library_index  # noqa: E402
+import platform_layout  # noqa: E402
 import sno_json  # noqa: E402
 import sno_types  # noqa: E402
 
@@ -59,11 +60,19 @@ def safe_name(name):
 
 def to_json(types, lib, entry):
     group = entry["group_name"]
-    data = lib.read(entry)
+    data, conversion = platform_layout.to_common(group, lib.read(entry), str(types.path))
     doc = sno_json.read(types, data, types.root(group))
     doc = {"group": group, "sno": entry["sno"], "name": entry["name"],
            "platform": lib.platform, **doc}
+    if conversion:
+        doc["layout_conversion"] = conversion
     return doc
+
+
+def from_json(types, doc, keep_layout=True):
+    """A document from to_json -> the file's bytes, in its platform's layout."""
+    back = sno_json.write(types, doc, keep_layout=keep_layout)
+    return platform_layout.from_common(back, doc.get("layout_conversion"), str(types.path))
 
 
 def cmd_index(args):
@@ -128,15 +137,17 @@ def _roundtrip_one(entry):
     except Exception as err:  # noqa: BLE001 - reported per file
         return ("unreadable", f"{type(err).__name__}: {err}", False)
     try:
-        root = types.root(entry["group_name"])
-        doc = sno_json.read(types, data, root)
+        common, conversion = platform_layout.to_common(entry["group_name"], data, str(types.path))
+        doc = sno_json.read(types, common, types.root(entry["group_name"]))
+        if conversion:
+            doc["layout_conversion"] = conversion
         text = json.dumps(doc)
-        back = sno_json.write(types, json.loads(text))
+        back = from_json(types, json.loads(text))
     except Exception as err:  # noqa: BLE001
         return ("export", f"{type(err).__name__}: {err}", False)
     if back == data:
         try:
-            rule = sno_json.write(types, json.loads(text), keep_layout=False) == data
+            rule = from_json(types, json.loads(text), keep_layout=False) == data
         except Exception:  # noqa: BLE001
             rule = False
         return ("ok", None, rule)
@@ -315,7 +326,8 @@ def _refs_batch(entries):
     out, bad = [], []
     for e in entries:
         try:
-            refs = sno_json.references(types, lib.read(e), types.root(e["group_name"]))
+            data, _ = platform_layout.to_common(e["group_name"], lib.read(e), str(types.path))
+            refs = sno_json.references(types, data, types.root(e["group_name"]))
         except Exception as err:  # noqa: BLE001
             bad.append((e["sno"], f"{type(err).__name__}: {err}"))
             continue
@@ -349,20 +361,35 @@ def cmd_refs(args):
     return 0
 
 
-def _show(lib, sno, depth, direction, indent="  ", seen=None):
-    seen = set() if seen is None else seen
+def _show(lib, root, depth, direction):
+    """Print the files root uses (or is used by) to depth levels, each file expanded once,
+    where it is nearest to root. Returns every file reached."""
     if direction == "uses":
         q = "SELECT r.dst, s.group_name, s.name, r.field FROM refs r JOIN snos s ON s.sno = r.dst WHERE r.src = ?"
     else:
         q = "SELECT r.src, s.group_name, s.name, r.field FROM refs r JOIN snos s ON s.sno = r.src WHERE r.dst = ?"
-    rows = sorted(lib.db.execute(q, (sno,)), key=lambda r: (r[1], r[2].lower()))
-    for other, group, name, field in rows:
-        again = other in seen
-        say(f"{indent}{group}/{name} ({other})  via {field}" + ("  ..." if again and depth > 1 else ""))
-        seen.add(other)
-        if depth > 1 and not again:
-            _show(lib, other, depth - 1, direction, indent + "  ", seen)
-    return rows
+    children, nearest, level = {}, {root: 0}, [root]
+    for d in range(1, depth + 1):
+        following = []
+        for sno in level:
+            children[sno] = sorted(lib.db.execute(q, (sno,)), key=lambda r: (r[1], r[2].lower()))
+            for other, *_ in children[sno]:
+                if other not in nearest:
+                    nearest[other] = d
+                    following.append(other)
+        level = following
+    expanded = {root}
+
+    def walk(sno, d, indent):
+        for other, group, name, field in children.get(sno, []):
+            here = nearest[other] == d + 1 and other not in expanded and other in children
+            more = other in children and children[other] and not here
+            say(f"{indent}{group}/{name} ({other})  via {field}" + ("  ..." if more else ""))
+            if here:
+                expanded.add(other)
+                walk(other, d + 1, indent + "  ")
+    walk(root, 0, "  ")
+    return set(nearest)
 
 
 def _graph_cmd(direction):
@@ -372,10 +399,11 @@ def _graph_cmd(direction):
             raise SystemExit("no reference graph yet: run library.py refs first")
         e = lib.find(args.target, args.group)
         say(f"{e['group_name']}/{e['name']} ({e['sno']}) {'uses' if direction == 'uses' else 'is used by'}:")
-        rows = _show(lib, e["sno"], args.depth, direction)
+        reached = _show(lib, e["sno"], args.depth, direction) - {e["sno"]}
         if args.summary:
             counts = {}
-            for _, group, _, _ in rows:
+            for sno in reached:
+                group = lib.find(sno)["group_name"]
                 counts[group] = counts.get(group, 0) + 1
             say("  " + ", ".join(f"{g} {n}" for g, n in sorted(counts.items())))
     return run
@@ -457,7 +485,7 @@ def main(argv=None):
         s.add_argument("target", help="SNO id or name (Group/Name when the name is in several groups)")
         s.add_argument("--group")
         s.add_argument("--depth", type=int, default=1, help="follow references this many steps")
-        s.add_argument("--summary", action="store_true", help="also count the direct ones by group")
+        s.add_argument("--summary", action="store_true", help="also count every file listed, by group")
         s.set_defaults(func=_graph_cmd(direction))
 
     for extra in _EXTRA:

@@ -10,7 +10,9 @@ from pathlib import Path
 import numpy as np
 
 import game_copy
+import json
 import library_index
+import platform_layout
 import recomp_tools
 import sound_wav
 import texture_png
@@ -73,6 +75,26 @@ class CopyFinder(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             with self.assertRaises(ValueError):
                 game_copy.detect(d)
+
+
+class PlatformLayout(unittest.TestCase):
+    def test_ps4_particle_gains_and_loses_the_quad_block(self):
+        raw = [0] * 16
+        types = {"Particle@0x1": {"name": "Particle", "version": 0, "fields": [
+            {"type": "DT_VARIABLEARRAY", "aux": "DT_BYTE", "offset": 0x2a0, "ser": 8, "raw": raw},
+            {"type": "DT_NULL", "aux": "DT_NULL", "offset": 0x2c0, "raw": raw}]}}
+        ps4 = bytearray(16 + 0x2b0) + b"abcde"
+        struct.pack_into("<2I", ps4, 0, 0xDEADBEEF, platform_layout.PARTICLE_PS4)
+        struct.pack_into("<2I", ps4, 16 + 0x298, 0x2b0, 5)
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "types277.json")
+            Path(path).write_text(json.dumps(types))
+            common, conversion = platform_layout.to_common("Particle", bytes(ps4), path)
+            self.assertEqual(conversion, "ps4-particle")
+            self.assertEqual(len(common), len(ps4) + 16)
+            self.assertEqual(struct.unpack_from("<2I", common, 16 + 0x2a8), (0x2c0, 5))
+            self.assertEqual(platform_layout.from_common(common, conversion, path), bytes(ps4))
+            self.assertEqual(platform_layout.to_common("Actor", bytes(ps4), path), (bytes(ps4), None))
 
 
 class Index(unittest.TestCase):
