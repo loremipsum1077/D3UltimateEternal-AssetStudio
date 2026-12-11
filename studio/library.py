@@ -282,14 +282,16 @@ def _run_media(lib, batch_fn, jobs, njobs, report_path, label, extra=()):
 
 def cmd_textures(args):
     lib = library_index.Library(args.library)
-    out = library_index.outside_git(args.out) / "Textures"
+    if not (args.out or args.check):
+        raise SystemExit("give --out DIR, or --check to decode without writing")
+    out = library_index.outside_git(args.out) / "Textures" if args.out else None
     if args.id:
         entries = [lib.find(args.id, "Textures")]
     else:
         entries = lib.group("Textures")
     if args.limit:
         entries = entries[:args.limit]
-    if not args.check:
+    if out and not args.check:
         out.mkdir(parents=True, exist_ok=True)
     jobs = [(entries[i:i + 32], str(out), not args.check) for i in range(0, len(entries), 32)]
     return _run_media(lib, _texture_batch, jobs, args.jobs, args.report, "textures")
@@ -309,7 +311,9 @@ def sound_files(lib, bank=None):
 
 def cmd_sounds(args):
     lib = library_index.Library(args.library)
-    out = library_index.outside_git(args.out) / "Sounds"
+    if not (args.out or args.check):
+        raise SystemExit("give --out DIR, or --check to decode without writing")
+    out = library_index.outside_git(args.out) / "Sounds" if args.out else None
     paths = sound_files(lib, args.bank)
     if args.limit:
         paths = paths[::max(1, len(paths) // args.limit)][:args.limit]
@@ -454,7 +458,7 @@ def main(argv=None):
     s.add_argument("library")
     s.add_argument("--id")
     s.add_argument("--all", action="store_true")
-    s.add_argument("--out", required=True)
+    s.add_argument("--out")
     s.add_argument("--check", action="store_true", help="decode only, write nothing")
     s.add_argument("--limit", type=int, default=0)
     s.add_argument("--jobs", type=int, default=os.cpu_count())
