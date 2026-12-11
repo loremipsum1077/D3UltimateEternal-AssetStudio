@@ -214,7 +214,7 @@ blender --background --factory-startup --python-exit-code 1 \
   /path/to/skeleton-export/Appearance_15379_Mesh_2.glb /tmp/warden-authoring
 blender --background '/tmp/warden-authoring/Bell Warden.blend' --python-exit-code 1 \
   --python studio/blender_export_mesh.py -- /tmp/warden-edited.json
-python3 studio/import_warden.py --mesh /tmp/warden-edited.json \
+python3 studio/actor_body.py --mesh /tmp/warden-edited.json \
   --pack /path/to/PS4-pack --cpk /path/to/PS4/CoreCommon.cpk --out /tmp/warden-overlay
 ```
 
@@ -254,7 +254,7 @@ export the updated scene to a new directory and stage it:
 ```sh
 blender -b '/tmp/warden-rig/Bell Warden - Native Rig.blend' --python-exit-code 1 \
   --python studio/blender_warden_rig.py -- /tmp/warden-edit --export-existing
-python3 studio/native_warden.py --blender /tmp/warden-edit \
+python3 studio/actor_rig.py --blender /tmp/warden-edit \
   --pack /path/to/PS4-pack --cpk /path/to/PS4/CoreCommon.cpk \
   --out /tmp/warden-native-overlay
 python3 -m unittest discover -s studio -v
@@ -290,51 +290,36 @@ multiplayer feature. It has no custom ground marker, sound or VFX yet.
 Trace output distinguishes windup, contact, dodge, cancellation and
 recovery. Spawning `Skeleton_A` still uses its own rig and attacks.
 
-## Blender app workflow: new actor to a private preview
+## Blender app workflow (phase 1, replaced)
 
-Build the source-only add-on zip:
+Phase 1's "D3 Assets" sidebar (one actor, a fixed set of steps) is replaced by the **D3 Studio**
+add-on (`studio/blender_studio.py`), which runs any shelf's wizard; see the README's
+"Making a monster" and the Phase 2 notes below. The `asset` test commands it used still work.
+`blender_cinder_wisp.py` still builds the Cinder Wisp's editable scene from scratch, now with
+walk and death actions as well.
 
-```sh
-python3 studio/build_blender_addon.py '/tmp/D3 Asset Studio.zip'
-```
+## Phase 2: a monster made through the wizard, in a zone, on PS4 and Switch data
 
-In Blender, open **Edit → Preferences → Add-ons → Install from Disk**,
-choose the zip, and enable **Diablo III Asset Studio**. In its preferences,
-set the checkout containing these tools, your staged PS4 2.7.7 pack, and
-its own CoreCommon.cpk once. Keep those machine-specific paths in add-on
-preferences if you plan to share your .blend.
+The Cinder Wisp was made only through the D3 Studio add-on, driven by
+`studio/blender_wizard_sample.py` (which presses the same buttons a user does: New on the Monster
+shelf, each step's fields, Next through all seven steps, then **Stage and test in game**), once with
+a Switch library and build and once with a PS4 library, the PS4 pack and the desktop build. Each
+time the add-on wrote ten new files (Actor, Appearance, Textures, four Anims, AnimSet, Monster,
+AnimTree) plus the Monsters string list and a zone file, started the build in the new zone with a
+throwaway save and hero, and spawned one wisp beside the hero once in game. The zone's `monster`
+line made about half of its ordinary groups Cinder Wisps; they attacked, hit and were killed, with
+the name "Cinder Wisp" in the target bar and damage numbers over them.
 
-Open **3D View → Sidebar (N) → D3 Assets**:
+Two engine-side fixes were needed for any new monster, both now in NSD3Recomp:
 
-1. **Actor:** choose the armature and a unique asset name and first ID.
-   All meshes skinned to that armature are exported, with their first UV
-   map and one to three weights per vertex. Assign an authored square
-   RGBA color atlas, or use the sample swatches while blocking it out.
-2. **Animation and attack:** choose two single-armature actions, their
-   ending frames, and one attack contact frame. **Windup** and **Impact**
-   jump to those poses in the viewport. Set the attack footprint,
-   trigger range, damage, and delay.
-3. **Local preview:** choose a new overlay folder outside Git and the
-   donor pack. **Validate** checks the mesh, rig, packed clips, atlas,
-   and name/ID collisions without writing an overlay. **Stage Actor**
-   writes an additive overlay that links the same stock inputs rather
-   than duplicating the pack. It does not modify the original pack.
+- A definition numbered past the game's highest SNO lives in an overflow table that `LockRFast`
+  did not read, so a monster with its **own AnimTree** got the bad-data tree and crashed as it
+  appeared. `LockRFast` now takes `LockR`'s way for those numbers.
+- An appearance with **no hardpoints** crashed the first damage number drawn over it (the game
+  asks for `HP_aura` and falls back to the last hardpoint). `actor_rig.Rig.install` now writes the
+  common named hardpoints (Default, head, chest, hands, feet, aura, curse and so on), placed from
+  the mesh's bounds, into the template's hardpoint block.
 
-Launch the private PS4-data test build with the overlay as `D3_SNO_DIR`,
-Cheats enabled, a fresh `D3_SAVE_DIR`, and
-`D3_ASSET_STUDIO=1`. Write
-`asset spawn`, then `asset auto` through the developer commands file to
-test the actor as a guard. `asset slam`, `asset cancel`, and `asset hold`
-can drive exact cases. `warden` remains an alias. The selected overlay's
-versioned record supplies the actor and attack IDs and impact settings;
-the contact time comes from the staged clip. No rebuild is needed to
-change those values or switch to another authored actor.
-
-The sample builder `blender_cinder_wisp.py` produces a second editable
-scene from scratch, with four joints, a custom atlas and an 8% contact
-hit. It has no Warden meshes, bones or clips. Profiles are single-actor
-for now. This is still a local PS4 asset-authoring route, not arbitrary
-native shader authoring, a new production AI tree, a published encounter,
-or a generic existing-SNO import browser. The next useful UI milestones
-are an existing-actor browser and an attack effects track with attach
-point, cue, and cancellation behavior.
+What is still borrowed from the stock monster: its AI and powers (the Monster copy keeps its skill
+list), its physics and collision, and its material template. The attack's damage comes from the
+stock power, not from the "Attack test" step, which still drives only the `asset` test commands.

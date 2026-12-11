@@ -4,8 +4,10 @@ Open your own copy of Diablo III, browse everything the game is made of, and add
 monsters, items, sounds and places without ever touching the original files.
 
 > **Early work.** What is here today: the library (every file of a PS4 or Switch copy indexed,
-> exported to JSON, PNG, WAV and glTF, and written back byte for byte), and the first proof:
-> an animation edit sent back into the game and an original test monster built in Blender.
+> exported to JSON, PNG, WAV and glTF, and written back byte for byte), the **D3 Studio**
+> Blender add-on with a library browser, and the first wizard: a new **monster** made in
+> Blender, with its own stats, drops and zone, tested in game with one button. Items, looks,
+> animation, sound, effects, skills and places are browsable now and get their wizards next.
 > See [the roadmap](docs/ROADMAP.md) for where it is going.
 
 ## Your own copy
@@ -79,14 +81,56 @@ python3 export_actor.py Skeleton_A --library ~/d3-library/switch --out-dir ~/d3-
 - **refs / uses / used-by** answer what a file refers to and what refers to it.
 - **export_actor.py --library** exports a whole actor from either copy to glTF.
 
+## Making a monster
+
+1. Build the add-on and install it: `python3 studio/build_blender_addon.py ~/d3_studio.zip`, then in
+   Blender **Edit → Preferences → Add-ons → Install from Disk**, and enable **D3 Studio**.
+2. In its settings choose this checkout, NSD3Recomp, your library (above), a work folder outside
+   Git, and the build to test with: an NSD3Recomp build with the Cheats and Loose Files mods, and
+   whether it reads Switch data or the PS4 pack (then also the pack folder).
+3. Model, rig and animate your monster in Blender: every mesh skinned to one armature (up to 34
+   bones), a square colour atlas, and actions for idle and attack (walk and death are optional).
+   `studio/blender_cinder_wisp.py` builds a complete example scene from scratch.
+4. Open **3D View → Sidebar (N) → D3 Studio**. On **Library**, pick the Monster shelf, search for
+   the stock monster yours should behave like, and press **Make a monster like this** (or
+   **Export to Blender** first to see it next to yours, with its clips).
+5. The **Wizard** tab walks through seven steps: name and asset IDs; body, rig and clips (with
+   the attack's contact frame); stats (health, damage and experience as multiples of the stock
+   monster's, type, family, gold); drops (a treasure class); attack test values; where it lives
+   (a new zone that borrows a level's monsters, and what share of them become yours); review.
+   **Validate** checks a step, **Next** checks it and goes on.
+6. **Stage** writes the new files to a private overlay in the work folder. **Stage and test in
+   game** also starts the build on it with a new throwaway save and hero, straight in your
+   monster's zone, and spawns one beside the hero. Your saves and the game's files are untouched.
+
+The answers are kept in a small project file (**Save project**): your inputs and the IDs of the
+stock files you picked, no game data, so it can be shared and rebuilt from another copy. The same
+wizards run from the command line:
+
+```sh
+cd studio
+python3 studio.py shelves                      # every shelf, and which have wizards
+python3 studio.py steps monster
+python3 studio.py new monster ~/wisp.d3studio.json --library ~/d3-library/switch --set display_name="Cinder Wisp"
+python3 studio.py validate ~/wisp.d3studio.json --library ~/d3-library/switch --build switch --body ~/wisp-body
+python3 studio.py stage ~/wisp.d3studio.json --library ~/d3-library/switch --build switch --body ~/wisp-body --out ~/wisp-overlay
+python3 studio.py launch ~/wisp-overlay --game /path/to/build/d3
+```
+
+Adding a wizard for another shelf: [docs/ADDING-A-SHELF.md](docs/ADDING-A-SHELF.md).
+
 | Tool | What it does |
 | --- | --- |
 | `studio/library.py` | The library: index, JSON export, round trip, textures, sounds, "used by" (above) |
 | `studio/export_actor.py` | Exports a whole actor to glTF from a PS4 or Switch library: skinned meshes, every look, textures, every animation by name |
 | `studio/export_glb.py` | Exports one skinned mesh and a clip to glTF |
 | `studio/animation.py`, `studio/blender_track.py` | Reads native animations and writes a bone's translation track back from Blender |
-| `studio/blender_panel.py`, `studio/build_blender_addon.py` | The "D3 Assets" Blender add-on: actor, animation and attack, validate, stage a private overlay |
-| `studio/import_warden.py`, `studio/native_warden.py` | Stage an original mesh, rig and clips under new asset IDs |
+| `studio/blender_studio.py`, `studio/build_blender_addon.py` | The D3 Studio Blender add-on: settings, library browser, every shelf's wizard, Stage and test |
+| `studio/wizard/` | The wizard framework (project file, steps, validator, overlay, test launch) and the Monster wizard |
+| `studio/studio.py` | The wizards from the command line |
+| `studio/blender_body.py` | Exports a body, rig and clips from Blender for a wizard |
+| `studio/actor_body.py`, `studio/actor_rig.py` | Write an original mesh, rig, hardpoints and clips under new asset IDs |
+| `studio/blender_wizard_sample.py` | Makes a sample monster only through the add-on's buttons (the phase 2 gate) |
 | `studio/blender_bell_warden.py`, `studio/blender_cinder_wisp.py` | Two sample monsters authored from scratch in Blender |
 
 Step-by-step commands and what each step was tested on: [docs/PROOF-NOTES.md](docs/PROOF-NOTES.md).

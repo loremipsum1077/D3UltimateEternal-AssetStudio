@@ -26,13 +26,15 @@ before the next one starts. Tick items as they land.
 
 ## Phase 2: the Monster wizard
 
-- [ ] Blender add-on: library browser with search and previews
-- [ ] Wizard framework: steps, validator, saved project file
-- [ ] One-button private test launch (overlay plus throwaway save)
-- [ ] Monster wizard: start from a stock monster, bring mesh, rig and clips from Blender
-- [ ] Own Monster and AnimTree files instead of borrowing the donor's
-- [ ] New monster spawns in a zone, not only through cheats
-- [ ] Gate: passes on PS4 and Switch data
+- [x] Blender add-on (D3 Studio): library browser with shelves, search, uses/used-by and Export to Blender
+- [ ] Thumbnail previews in the browser (moved to phase 3, with the look shelf)
+- [x] Wizard framework: declared steps and fields, shared validator, saved project file, a writer per shelf
+- [x] Every shelf in the browser; shelves without a wizard yet say which phase brings it
+- [x] One-button private test launch (overlay plus throwaway save and hero, the new monster spawned)
+- [x] Monster wizard: start from a stock monster, bring mesh, rig and clips from Blender
+- [x] Own Monster and AnimTree files instead of borrowing the donor's
+- [x] New monster spawns in a zone, not only through cheats (NSD3Recomp zone `monster` lines)
+- [x] Gate: passes on PS4 and Switch data (Cinder Wisp, made through the add-on)
 
 ## Phase 3: looks, items, animation and sound
 
