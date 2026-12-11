@@ -15,6 +15,8 @@ import struct
 
 HEADER = 16
 LAYOUT = 130
+# The Switch's files say 129; their bodies are the same as the PS4's (checked on 300 clips).
+LAYOUTS = (129, LAYOUT)
 PERM_SIZE = 0x168
 CURVE_SIZE = 0x10
 MAX_ASSET = 64 * 1024 * 1024
@@ -44,8 +46,8 @@ def block(data, pos, floor=0x38):
 def permutation(data, index):
     if len(data) > MAX_ASSET or len(data) < HEADER + 0x38:
         raise ValueError("unexpected animation size")
-    if (uint(data, 0), uint(data, 4)) != (0xDEADBEEF, LAYOUT):
-        raise ValueError("expected a native PS4 2.7.7 animation (version 130)")
+    if uint(data, 0) != 0xDEADBEEF or uint(data, 4) not in LAYOUTS:
+        raise ValueError("expected a native 2.7.7 animation (version 130, or the Switch's 129)")
     offsets, size = block(data, HEADER + 0x18)
     count = uint(data, HEADER + 0x20)
     if not 0 <= index < count or size != count * PERM_SIZE:

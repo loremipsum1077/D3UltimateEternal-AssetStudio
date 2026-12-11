@@ -15,14 +15,14 @@ before the next one starts. Tick items as they land.
 
 ## Phase 1: the library
 
-- [ ] Point at a PS4 or Switch copy and read CPK, .zar and CoreTOC in place
-- [ ] Export every one of the 65 data groups to JSON through the game's type tables
-- [ ] Round trip: an unchanged file reads and writes back byte for byte, every group (gate)
-- [ ] Textures to PNG from PS4 tiling
-- [ ] Textures to PNG from Switch NVN packages
-- [ ] Sound to WAV from ATRAC9 and Vorbis
-- [ ] Whole-actor glTF export on Switch data
-- [ ] Search index and "used by" graph
+- [x] Point at a PS4 or Switch copy and read CPK, .zar and CoreTOC in place
+- [x] Export every data group (64 in the 2.7.7 copies) to JSON through the game's type tables
+- [x] Round trip: an unchanged file reads and writes back byte for byte, every group (gate)
+- [x] Textures to PNG from PS4 tiling
+- [x] Textures to PNG from Switch NVN packages
+- [x] Sound to WAV from ATRAC9 and Vorbis
+- [x] Whole-actor glTF export on Switch data
+- [x] Search index and "used by" graph
 
 ## Phase 2: the Monster wizard
 

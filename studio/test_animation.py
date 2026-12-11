@@ -59,6 +59,14 @@ class NativeAnimationTests(unittest.TestCase):
                     self.assertEqual(out[desc+8:len(data)], data[desc+8:])
                     self.assertEqual(translate(data, 0, 0, (2, 4, -5)), out)
 
+    def test_switch_header_version(self):
+        clip = bytearray(make_clip())
+        struct.pack_into("<I", clip, 4, 129)
+        self.assertEqual(describe(clip, 0)[0]["sno"], 123)
+        struct.pack_into("<I", clip, 4, 128)
+        with self.assertRaises(ValueError):
+            describe(clip, 0)
+
     def test_constant_track(self):
         for frames, code in [(1, "B"), (300, "H"), (70000, "I")]:
             with self.subTest(frames=frames):

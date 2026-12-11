@@ -24,6 +24,8 @@ jobs:
           ref: dev
           path: NSD3Recomp
           sparse-checkout: tools
+      - name: NumPy (texture decoding in the library)
+        run: python3 -m pip install numpy
       - name: Studio tests (synthetic data only)
         env:
           D3_RECOMP_DIR: ${{ github.workspace }}/NSD3Recomp

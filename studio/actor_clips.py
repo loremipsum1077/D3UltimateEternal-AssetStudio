@@ -64,7 +64,11 @@ def catalog(archives, actor):
             raise ValueError(f"archive member too large: {name}")
         return file, archive.get(i)
 
-    toc = read_toc(load("CoreTOC.dat")[1])
+    return catalog_from(load, read_toc(load("CoreTOC.dat")[1]), actor)
+
+
+def catalog_from(load, toc, actor):
+    """load(path) -> (source label, bytes); toc: (group, sno, name) rows."""
     ids = {(g, i): name for g,i,name in toc if g in GROUPS}
     names = {name.lower(): i for (g,i),name in ids.items() if g==1}
     if actor.lower() not in names:
