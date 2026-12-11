@@ -260,6 +260,25 @@ class Sounds(unittest.TestCase):
         self.assertEqual(sw.encode(path), path.read_bytes())
 
 
+class Defaults(unittest.TestCase):
+    def test_later_defaults_follow_earlier_answers(self):
+        from wizard.model import Field, Runner, Step, Wizard
+        from wizard.project import Project
+        wiz = Wizard("demo", "Demo", (
+            Step("a", "A", (Field("base", "Base", "text", default="x"),)),
+            Step("b", "B", (Field("derived", "Derived", "text", default=lambda ctx, v: v.get("base", "") + "!"),
+                            Field("kept", "Kept", "text", default=lambda ctx, v: v.get("base", "") + "?")),
+                 )), None, "")
+        r = Runner(wiz, Project("demo"))
+        r.fill_defaults()
+        self.assertEqual(r.values["derived"], "x!")
+        r.set("base", "y")
+        r.set("kept", "mine")
+        self.assertTrue(r.next())
+        self.assertEqual(r.values["derived"], "y!", "an untouched default follows the new answer")
+        self.assertEqual(r.values["kept"], "mine", "an answer of the user's stays")
+
+
 class Wizards(unittest.TestCase):
     def test_fields_and_steps(self):
         for key in ("item", "look", "animation", "sound"):

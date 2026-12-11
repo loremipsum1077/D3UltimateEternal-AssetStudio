@@ -174,6 +174,8 @@ class Runner:
         self.wizard, self.project, self.ctx = wizard, project, ctx
         self.index = 0
         self.issues = []
+        self.auto = {}          # field -> the default it was given and still has
+        self.cleared = set()    # fields refreshed since a form last showed them
 
     @property
     def values(self):
@@ -202,11 +204,28 @@ class Runner:
         else:
             self.project.inputs[key] = value
 
-    def fill_defaults(self):
-        filled = self.wizard.defaults(self.ctx, self.values)
+    def fill_defaults(self, refresh=False):
+        """Gives each empty field its default. With refresh, a field of this step or a later
+        one that still has the default it was given gets the default again, worked out from
+        the answers so far (a stock map from the actor chosen since, say)."""
+        values = self.values
+        if refresh:
+            later = {f.key for s in self.wizard.steps[self.index:] for f in s.fields}
+            for key, given in list(self.auto.items()):
+                if key in later and values.get(key) == given:
+                    values.pop(key, None)
+                    self.auto.pop(key)
+                    self.unset(key)
+                    self.cleared.add(key)
+        filled = self.wizard.defaults(self.ctx, values)
         for f in self.wizard.fields:
-            if f.key in filled and self.values.get(f.key) is None:
+            if f.key in filled and values.get(f.key) is None:
                 self.set(f.key, filled[f.key])
+                self.auto[f.key] = self.values.get(f.key)
+
+    def unset(self, key):
+        self.project.stock.pop(key, None)
+        self.project.inputs.pop(key, None)
 
     def check(self):
         self.issues = self.step.validate(self.values, self.ctx)
@@ -220,7 +239,7 @@ class Runner:
         if not self.ok() or self.last:
             return False
         self.index += 1
-        self.fill_defaults()
+        self.fill_defaults(refresh=True)
         self.issues = []
         return True
 

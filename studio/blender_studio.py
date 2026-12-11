@@ -628,6 +628,12 @@ class D3STUDIO_OT_step(bpy.types.Operator):
             moved = runner.next()
             issues = runner.issues
             if moved:
+                pg = context.scene.d3_studio_fields
+                for key in runner.cleared - set(runner.values):
+                    f = runner.wizard.field(key)
+                    if f.kind in ("stock", "text", "file", "folder", "object", "action", "image"):
+                        setattr(pg, prop_name(runner.wizard.shelf, key), "")
+                runner.cleared.clear()
                 write_fields(context.scene, runner.wizard, runner.values)
         elif self.direction == "back":
             runner.back()
