@@ -24,7 +24,8 @@ class Shelf:
 
 
 # The shelves with a wizard, and the module (in this package) that declares it as WIZARD.
-WIZARDS = {"monster": "monster", "look": "look", "item": "item", "animation": "animation", "sound": "sound"}
+WIZARDS = {"monster": "monster", "look": "look", "item": "item", "animation": "animation", "sound": "sound",
+           "effect": "effect", "skill": "skill"}
 
 
 def _wizard(key):

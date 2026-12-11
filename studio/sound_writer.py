@@ -120,6 +120,7 @@ def bank_doc(stock_bank, samples):
     [(hash, ogg bytes)]."""
     doc = {"header": stock_bank["header"], "root": stock_bank["root"], "data": dict(stock_bank["data"])}
     doc.pop("_layout", None)
+    doc["data"].pop("_pad", None)      # the stock file's padding bytes: a new bank's are zero
     rows = []
     for h, ogg in samples:
         ch, rate, frames = ogg_info(ogg)

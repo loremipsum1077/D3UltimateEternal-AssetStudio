@@ -795,6 +795,40 @@ class D3STUDIO_OT_test(bpy.types.Operator):
         return {"FINISHED"}
 
 
+class D3STUDIO_OT_preview(bpy.types.Operator):
+    bl_idname = "d3studio.preview"
+    bl_label = "Preview in Blender"
+    bl_description = ("Show what the answers make here in Blender (the Effect wizard: its particles "
+                      "as glowing cards; play the timeline)")
+
+    def execute(self, context):
+        prefs = prefs_of(context)
+        try:
+            runner = runner_for(context)
+            if runner is None:
+                raise ValueError("Start a project first")
+            gd = Studio.data(prefs)
+            writer = runner.wizard.writer(runner.project, gd, target(prefs))
+            if not hasattr(writer, "preview"):
+                raise ValueError(f"the {runner.wizard.title} wizard has no preview")
+            spec = writer.preview()
+            image, path = None, None
+            values = runner.values
+            if values.get("texture_from") == "picture" and values.get("picture"):
+                image = bpy.data.images.get(values["picture"])
+            else:
+                sno = writer.preview_texture() if hasattr(writer, "preview_texture") else None
+                if sno is not None:
+                    import thumbnails
+                    path = thumbnails.cached(gd.lib, sno, gd.types)
+            import blender_effect_preview
+            n = blender_effect_preview.build(context, spec, image, path)
+        except (ValueError, KeyError, OSError) as err:
+            return fail(self, err)
+        context.scene.d3_studio.status = f"preview: {n} particles over two seconds; play the timeline"
+        return {"FINISHED"}
+
+
 # Drawing.
 class D3STUDIO_PT_main(bpy.types.Panel):
     bl_label = "D3 Studio"
@@ -967,6 +1001,8 @@ class D3STUDIO_PT_main(bpy.types.Panel):
             col.scale_y = 1.4
             col.operator("d3studio.stage", text="Stage files", icon="EXPORT")
             col.operator("d3studio.test", text="Test in game", icon="PLAY")
+        if runner.wizard.writer is not None and hasattr(runner.wizard.writer, "preview"):
+            layout.operator("d3studio.preview", icon="PARTICLES")
         if state.status:
             wrap(context, layout, state.status, icon="INFO")
         if state.last_overlay and last:
@@ -976,7 +1012,7 @@ class D3STUDIO_PT_main(bpy.types.Panel):
 CLASSES = (D3StudioPreferences, D3StudioRow, D3StudioIssue, D3StudioState, D3STUDIO_UL_rows,
            D3STUDIO_OT_search, D3STUDIO_OT_details, D3STUDIO_OT_export, D3STUDIO_OT_new,
            D3STUDIO_OT_pick_stock, D3STUDIO_OT_step, D3STUDIO_OT_save, D3STUDIO_OT_open,
-           D3STUDIO_OT_stage, D3STUDIO_OT_test, D3STUDIO_PT_main)
+           D3STUDIO_OT_stage, D3STUDIO_OT_test, D3STUDIO_OT_preview, D3STUDIO_PT_main)
 
 
 def register():

@@ -254,7 +254,7 @@ class Shelves(unittest.TestCase):
         keys = [s.key for s in shelves.shelves()]
         self.assertEqual(keys, ["monster", "item", "look", "animation", "sound", "effect", "skill", "place"])
         ready = [s.key for s in shelves.shelves() if s.ready]
-        self.assertEqual(ready, ["monster", "item", "look", "animation", "sound"])
+        self.assertEqual(ready, ["monster", "item", "look", "animation", "sound", "effect", "skill"])
         self.assertEqual(shelves.shelf_of_group("AnimTree"), "animation")
         self.assertEqual(shelves.shelf_of_group("TreasureClass"), "monster")
         self.assertIsNone(shelves.shelf_of_group("NoSuchGroup"))
@@ -284,7 +284,7 @@ class MonsterParts(unittest.TestCase):
 
     def test_steps_declared(self):
         w = monster.WIZARD
-        self.assertEqual([s.key for s in w.steps], ["start", "body", "stats", "drops", "attack", "zone", "review"])
+        self.assertEqual([s.key for s in w.steps], ["start", "body", "stats", "drops", "attacks", "zone", "review"])
         for kind, (action, end, contact) in monster.BODY["clips"].items():
             self.assertEqual(w.field(action).kind, "action")
             self.assertEqual(w.field(end).kind, "frame")

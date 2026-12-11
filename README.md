@@ -5,9 +5,10 @@ monsters, items, sounds and places without ever touching the original files.
 
 > **Early work.** What is here today: the library (every file of a PS4 or Switch copy indexed,
 > exported to JSON, PNG, WAV and glTF, and written back byte for byte), the **D3 Studio**
-> Blender add-on with a library browser, and the first wizard: a new **monster** made in
-> Blender, with its own stats, drops and zone, tested in game with one button. Items, looks,
-> animation, sound, effects, skills and places are browsable now and get their wizards next.
+> Blender add-on with a library browser, and wizards for a new **monster** made in Blender
+> (its own stats, drops, zone and attacks), **looks**, **items**, **animation**, **sound**,
+> **effects** and player **skills**, each tested in game with one button. Places are browsable
+> now and get their wizard next.
 > See [the roadmap](docs/ROADMAP.md) for where it is going.
 
 ## Your own copy
@@ -97,7 +98,8 @@ python3 export_actor.py Skeleton_A --library ~/d3-library/switch --out-dir ~/d3-
    **Export to Blender** first to see it next to yours, with its clips).
 5. The **Wizard** tab walks through seven steps: name and asset IDs; body, rig and clips (with
    the attack's contact frame); stats (health, damage and experience as multiples of the stock
-   monster's, type, family, gold); drops (a treasure class); attack test values; where it lives
+   monster's, type, family, gold); drops (a treasure class); its attack (a Power file of its own
+   from a stock one, with damage, range, cooldown, effect and sound, which its AI uses); where it lives
    (a new zone that borrows a level's monsters, and what share of them become yours); review.
    **Validate** checks a step, **Next** checks it and goes on.
 6. **Stage** writes the new files to a private overlay in the work folder. **Stage and test in
@@ -118,13 +120,16 @@ python3 studio.py stage ~/wisp.d3studio.json --library ~/d3-library/switch --bui
 python3 studio.py launch ~/wisp-overlay --game /path/to/build/d3
 ```
 
-## Looks, items, animation and sound
+## Looks, items, animation, sound, effects and skills
 
-Four more wizards work the same way, each on its shelf: **Look** (a stock actor with new
+Six more wizards work the same way, each on its shelf: **Look** (a stock actor with new
 pictures or a reshaped body), **Item** (a new item with its own name in every language, icon,
 affixes, rarity and drop source), **Animation** (a stock clip edited in Blender and written back
-on its rig, with its events) and **Sound** (a sound file as a new bank, played by a clip). Try
-each, from a fresh clone to the game: [docs/TRYING-THE-WIZARDS.md](docs/TRYING-THE-WIZARDS.md).
+on its rig, with its events), **Sound** (a sound file as a new bank, played by a clip),
+**Effect** (a particle system with your colours and texture, and a light, previewed in Blender)
+and **Skill** (a new player skill for one class: name, description, damage, cost, cooldown,
+icon, effect, sound and one rune, in the game's skill menu). Try each, from a fresh clone to the
+game: [docs/TRYING-THE-WIZARDS.md](docs/TRYING-THE-WIZARDS.md).
 
 Adding a wizard for another shelf: [docs/ADDING-A-SHELF.md](docs/ADDING-A-SHELF.md).
 
@@ -135,9 +140,11 @@ Adding a wizard for another shelf: [docs/ADDING-A-SHELF.md](docs/ADDING-A-SHELF.
 | `studio/export_glb.py` | Exports one skinned mesh and a clip to glTF |
 | `studio/animation.py`, `studio/blender_track.py` | Reads native animations and writes a bone's translation track back from Blender |
 | `studio/blender_studio.py`, `studio/build_blender_addon.py` | The D3 Studio Blender add-on: settings, library browser, every shelf's wizard, Stage and test |
-| `studio/wizard/` | The wizard framework (project file, steps, validator, overlay, ID registry, test launch) and the Monster, Look, Item, Animation and Sound wizards |
+| `studio/wizard/` | The wizard framework (project file, steps, validator, overlay, ID registry, test launch) and the Monster (with its Attacks step), Look, Item, Animation, Sound, Effect and Skill wizards |
 | `studio/texture_writer.py`, `studio/material_writer.py`, `studio/names.py` | Shared writers: textures (Switch and PS4 layouts, mips), material copies, names in every language |
 | `studio/clip_writer.py`, `studio/sound_writer.py` | Clips written back on a stock rig, with events; sound banks of Ogg Vorbis samples |
+| `studio/effect_writer.py`, `studio/blender_effect_preview.py` | Particles, lights and effect groups from stock ones; the effect's preview in Blender |
+| `studio/power_writer.py` | Power files from stock ones (damage, range, area, cooldown, cost, icon, contact effect) and the AI states that use them |
 | `studio/thumbnails.py` | Texture and actor pictures for the library browser, cached in the library |
 | `studio/studio.py` | The wizards from the command line |
 | `studio/blender_body.py` | Exports a body, rig and clips from Blender for a wizard |

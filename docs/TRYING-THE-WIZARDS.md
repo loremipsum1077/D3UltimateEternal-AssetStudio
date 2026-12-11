@@ -8,6 +8,9 @@ only a test build reads. Nothing in your game copy or your saves changes.
 You need your own copy of Diablo III: Eternal Collection 2.7.7 (PS4 or Switch). Nothing from the
 game is in this repository; every file the wizards write is built from your copy.
 
+Sections 2 to 5 came with phase 3 (looks, items, animation, sound), and 6 to 8 with phase 4
+(effects, monster attacks, skills). Each is on its own; 7 and 8 use the overlay that 6 makes.
+
 ## 1. Set up once
 
 1. Put this repository and [NSD3Recomp](https://github.com/loremipsum1077/NSD3Recomp) side by
@@ -131,7 +134,86 @@ The sound is written as Ogg Vorbis, and plays on both the PS4-data and the Switc
 NSD3Recomp's sound host decodes Ogg Vorbis whatever the platform. The game's own PS4 banks are
 ATRAC9; the studio does not write ATRAC9, which only a real PS4 would need.
 
-## 6. What you should see
+## 6. Effect: a frost burst
+
+An **Effect** project is a particle system (a stock one with your colours, size, life, rate and
+texture) and an effect group that plays it on a hardpoint, with a light if you want one. Powers
+play effect groups: the next two wizards take this project's overlay.
+
+1. **New** on the Effect shelf. Step 1: a stock particle whose movement you like (the default,
+   `ItemPassive_Mighty_1H_006_coldAura_sparkles`, is a burst of sparks with a grey texture), an
+   asset name (`FrostBurst`).
+2. Step 2: colours at birth and death (`a0e8ff`, `2050ff`), size, life. The colour **multiplies**
+   the texture's own colours: a grey or white texture takes any colour, while a yellow one turns
+   blue into green. **Texture**: the stock particle's, another stock texture, or your own picture.
+3. Step 3: particles a second, the emitter's radius, and whether it keeps going (leave it off for
+   a burst on a hit). Step 4: the hardpoint (`HP_pelvis`), a scale, and a light.
+4. **Preview in Blender** (in the add-on) draws the particles in Blender over two seconds, coloured as the
+   game does: play the timeline to see them.
+5. **Test in game** plays the effect on the hero every few seconds (step 5 sets how often).
+
+```sh
+python3 studio/studio.py new effect ~/work/burst.d3studio.json --library ~/d3-library/switch \
+  --set asset_name=FrostBurst --set colour_start=a0e8ff --set colour_end=2050ff --set loops=false
+python3 studio/studio.py stage ~/work/burst.d3studio.json --library ~/d3-library/switch --build switch --out ~/work/burst-overlay
+```
+
+## 7. Monster attacks: a monster with its own Power
+
+The Monster wizard's **Attacks** step gives the new monster a real Power file, copied from a
+stock monster power, and changes the monster's AI so that it uses it where the stock monster
+used its own attack. Nothing is triggered by a cheat: the game's own AI picks the attack.
+
+1. Make a monster as in the README (**Making a monster**), up to step 5, **Attacks**.
+2. **Start from power**: a stock monster power. A melee hit, a projectile or a ground slam
+   (`SiegebreakerDemon_Stomp`, an area attack) all work; powers run by a script are refused
+   because their numbers live in the script. The default is the stock monster's own attack.
+3. **Damage ×**, **Range**, **Area radius** (for an area attack), **Cooldown**, and an optional
+   **Projectile** actor for a ranged one.
+4. **Contact effect**: nothing, a stock effect group, or **A project of mine** with the Effect
+   project's overlay folder. **Contact sound**: the same, with a Sound project's overlay. Both
+   play on the monster at its attack clip's contact frame.
+5. On to **Where it lives**: the zone's ordinary monster groups give way to yours at the share
+   you set. Stage, then **Test in game**: the hero starts in your zone. Walk into the monsters;
+   when they attack, the effect and sound play on each hit, and the damage is yours.
+
+The overlay holds the Power (`+10`), the copied AIBehavior and AIStates (`+11` to `+14`) and the
+contact EffectGroup (`+15`); the Effect and Sound projects' files are included.
+
+## 8. Skill: a new player skill
+
+A **Skill** project is a new player skill for one class, made from one of that class's stock
+skills: its own name and description, damage, cost, cooldown, animation, icon, contact effect
+and sound, and one rune. It sits beside the stock skill in the skill menu.
+
+1. **New** on the Skill shelf. Step 1: the **Class** (Wizard) and a stock skill of that class
+   (`Wizard_MagicMissile`, the default). The new skill takes the stock skill's place in its
+   category, after it; a category the console menu shows full (five skills) is refused, so pick a
+   skill from another one. The **Name** (`Frost Bolt`) and other languages.
+2. Step 2: the description and short description start as the stock skill's with its name
+   changed to yours; **Unlocks at level**.
+3. Step 3: **Damage ×** (the damage numbers the description shows are scaled), **Resource cost**,
+   **Cooldown**, and **Animation like** another power's.
+4. Step 4: **One rune first**: which rune (A to E), its name (`Glacial Shard`), its text, and the
+   level it unlocks at. The other four keep the stock skill's names. What each rune *does* is
+   the stock skill's script, which the studio does not change.
+5. Step 5: **Own icon** (a square 64 × 64 or 128 × 128 picture in Blender), and the contact effect and sound as in
+   the Attacks step (your Effect and Sound projects' overlays).
+6. **Test in game** starts a hero of that class, with damage numbers on, and puts the skill on
+   the primary button (A) with your rune. Open the skill menu (**+**, then **R** to **Skills**,
+   **A** on the primary slot): the new skill shows beside the stock one with your name, icon and
+   rune; pick it with **A** there too. Cast it on monsters to see the damage numbers, the effect
+   and (with `D3_SOUND_STATS=1`) the sound in the log.
+
+```sh
+python3 studio/studio.py new skill ~/work/bolt.d3studio.json --library ~/d3-library/switch \
+  --set hero_class=Wizard --set display_name="Frost Bolt" --set damage=1.5 --set rune_name="Glacial Shard" \
+  --set effect_from=project --set effect_overlay=$HOME/work/burst-overlay
+python3 studio/studio.py stage ~/work/bolt.d3studio.json --library ~/d3-library/switch --build switch --out ~/work/bolt-overlay
+python3 studio/studio.py launch ~/work/bolt-overlay --game /path/to/build/d3
+```
+
+## 9. What you should see
 
 | Wizard | In the game |
 | --- | --- |
@@ -139,8 +221,11 @@ ATRAC9; the studio does not write ATRAC9, which only a real PS4 would need.
 | Item | The item in the inventory: its name in orange (legendary), your icon, its affixes; equipped, its model in hand. From a monster: an orange "unidentified" drop when it dies |
 | Animation | The copied monster moving with your edit (an idle stands still and plays it in a loop) |
 | Sound | Your sound when the clip reaches its frame. With `D3_LOOSE_LOG=1` the build's log names `SoundBank/AssetStudio_<name>/0000.ogg` when it is first played |
+| Effect | Your particles on the hero's hardpoint every few seconds, in your colours, with the light |
+| Monster attacks | In your zone, your monsters attack with the new power: its range and cooldown, the effect and sound on each hit, the hero's health dropping at your damage |
+| Skill | In the skill menu, your skill beside the stock one with its name, icon, description and rune; cast on monsters, your effect and damage numbers |
 
-## 7. When something is wrong
+## 10. When something is wrong
 
 - **"choose a new overlay folder"**: Stage never writes into a folder that exists. Stage again
   (the add-on names each overlay by the time), or pick another `--out`.
@@ -150,4 +235,12 @@ ATRAC9; the studio does not write ATRAC9, which only a real PS4 would need.
   Item, an Animation for a Sound) must be staged for the same build. Stage it again for this one.
 - **The item is missing in game**: the log line `cheats: no item named …` means the build
   did not read the overlay; check the overlay folder is the one the test started with.
+- **"its category already has 5 skills"**: the console skill menu shows at most five skills in a
+  category. Start from a skill of another category.
+- **The effect is the wrong colour**: the colour multiplies the texture's; pick a grey or white
+  texture (or your own picture) for a colour of your choosing.
+- **The skill's effect does not play**: the effect plays at the contact frame of the skill's
+  animation; a channelled skill (a beam) has none. Start from a skill that hits once a cast.
+- **The monsters never come**: they are the zone's ordinary groups, at the share you chose. Walk
+  further into the zone, or raise **Share of its groups**.
 - Logs: each test writes its save folder and a `.log` beside it in your work folder.

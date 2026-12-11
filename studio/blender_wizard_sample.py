@@ -1,7 +1,7 @@
 """Make a sample through the D3 Studio add-on only, as a user would click it.
 
     blender -b "Cinder Wisp.blend" --python blender_wizard_sample.py -- SETTINGS.json
-        [--shelf monster] [--image PICTURE.png ...] [--test]
+        [--shelf monster] [--image PICTURE.png ...] [--test] [--preview FRAME.png]
 
 SETTINGS.json holds the add-on's settings (studio, recomp, library, game, build_kind, pack,
 work) and the sample's answers ({"answers": {field: value}}), for example the Cinder Wisp's
@@ -9,7 +9,8 @@ work) and the sample's answers ({"answers": {field: value}}), for example the Ci
 Image Editor's Open does (named by its file name), for an image field. The script enables the
 add-on, presses New on the shelf, fills each step's fields and presses Next through every step,
 then Stage, or with --test "Stage and test in game", and waits for the test's commands to
-reach the game.
+reach the game. --preview presses "Preview in Blender" (the Effect wizard) after staging and
+renders the preview's middle frame to FRAME.png.
 Run it with a Blender profile of its own (BLENDER_USER_SCRIPTS, BLENDER_USER_CONFIG) so your
 own settings are not touched. Nothing is written inside a Git checkout.
 """
@@ -24,6 +25,7 @@ args = sys.argv[sys.argv.index("--") + 1:]
 settings = json.loads(Path(args[0]).read_text())
 test = "--test" in args
 shelf = args[args.index("--shelf") + 1] if "--shelf" in args else "monster"
+preview = args[args.index("--preview") + 1] if "--preview" in args else None
 for i, a in enumerate(args):
     if a == "--image":
         bpy.data.images.load(str(Path(args[i + 1]).resolve()))
@@ -81,6 +83,17 @@ print(state.status)
 if result != {"FINISHED"}:
     raise SystemExit("staging failed")
 print("overlay", state.last_overlay)
+if preview:
+    for issue in state.issues:
+        print("  ", issue.level, issue.text)
+    if bpy.ops.d3studio.preview() != {"FINISHED"}:
+        raise SystemExit("the preview failed")
+    print(state.status)
+    scene.frame_set((scene.frame_start + scene.frame_end) // 2)
+    scene.render.filepath = str(Path(preview).resolve())
+    scene.render.resolution_x, scene.render.resolution_y = 960, 540
+    bpy.ops.render.render(write_still=True)
+    print("preview", scene.render.filepath)
 if test:
     proc, save = studio.Studio.last_test
     print("save", save)
