@@ -1,7 +1,8 @@
-"""Write a private PS4-format Warden rig, AnimSet and Blender-authored clips.
+"""Write an authored rig, AnimSet and Blender-sampled clips in the native format.
 
 The only art template is the local Appearance's packed geometry and material
-layout. The new skeleton has no donor joints, hardpoints, or ragdoll data.
+layout. The new skeleton has no donor joints or ragdoll data; its hardpoints (where the game
+puts damage numbers, auras, curses and effects) are placed from the mesh's bounds.
 """
 import argparse
 from collections import defaultdict
@@ -15,7 +16,7 @@ from actor_project import ActorProject, WARDEN
 import actor_clips
 import animation as ani
 from export_glb import compose, curve, rotate, unit
-from import_warden import APP, HEADER, append_section, build
+from actor_body import APP, HEADER, append_section, build
 
 IDLE, SLAM, SET = 910310, 910311, 910312
 IDENTITY = ((0.,0.,0.,1.), (0.,0.,0.), 1.)
@@ -37,6 +38,34 @@ def bone_hash(name):
     # Authored private identifiers; use the same deterministic value in
     # BoneStructure and AnimPermutation. No stock hardpoints target these.
     return zlib.crc32(name.encode("ascii"))
+
+
+def string_hash(name):
+    """The game's case-blind name hash (StringHashI): h = h*33 + c, lower case."""
+    h=0
+    for c in name.lower().encode("ascii"):
+        h=(h*33+c)&0xFFFFFFFF
+    return h
+
+
+# Hardpoints every actor is asked for. The game takes the last one when a name is missing, and
+# crashes on an appearance with none (a damage number over a monster asks for HP_aura). Each
+# is (name, where): the fraction of the way along the bounds in x, y and z (0 low, 1 high),
+# with z above 1 standing above the mesh.
+HARDPOINTS=(("Default",(.5,.5,0)),("HP_head",(.5,.5,.9)),("HP_mouth",(.6,.5,.85)),
+            ("HP_chest",(.6,.5,.65)),("HP_centroid",(.5,.5,.5)),("HP_center",(.5,.5,.5)),
+            ("HP_pelvis",(.5,.5,.4)),("HP_leftHand",(.5,1,.5)),("HP_rightHand",(.5,0,.5)),
+            ("HP_leftFoot",(.5,.75,0)),("HP_rightFoot",(.5,.25,0)),("HP_light",(.5,.5,.7)),
+            ("HP_Explosion",(.5,.5,.5)),("HP_curse",(.5,.5,1.1)),("HP_aura",(.5,.5,1.15)))
+HARDPOINT_SIZE=0x28
+
+
+def hardpoints(low, high):
+    out=bytearray()
+    for name,where in HARDPOINTS:
+        at=[lo+(hi-lo)*f for lo,hi,f in zip(low,high,where)]
+        out+=struct.pack("<IIi7f",string_hash(name),0,-1,0,0,0,1,*at)
+    return bytes(out)
 
 
 def descriptor(out, at, payload):
@@ -143,6 +172,10 @@ class Rig:
         bones,size=ani.block(data,b+0x18,0x228)
         if size<len(self.names)*256 or bones+size>meta_end:
             raise ValueError("not enough contiguous space for the authored bones")
+        # The template's hardpoint block is reused for the new hardpoints.
+        spots,room=struct.unpack_from("<II",data,b+0xbc)
+        if room<len(HARDPOINTS)*HARDPOINT_SIZE or b+spots+room>meta_end:
+            raise ValueError("the template has no room for the hardpoints")
         # Do not reference donor bone indices in optional Structure features.
         # Keep the ordinary geometry, global bounds and material descriptors.
         for start,end in ((0x10,0x14),(0x28,0x60),(0xa0,0x128),(0x140,0x168)):
@@ -165,6 +198,11 @@ class Rig:
             for o,(q,t,s) in zip((0x34,0x54,0x74,0x94,0xb4),(model,inv,rest,model,inv)):
                 struct.pack_into("<8f",data,at+o,*q,*t,s)
             struct.pack_into("<i",data,at+0xf8,-1)
+        xyz=[v[0] for v in vertices] or [(0,0,0)]
+        low,high=zip(*[(min(r),max(r)) for r in zip(*xyz)])
+        table=hardpoints(low,high)
+        data[b+spots:b+spots+room]=table+bytes(room-len(table))
+        struct.pack_into("<iII",data,b+0xb8,len(HARDPOINTS),spots,len(table))
 
     def bind_actor(self, actor):
         out=bytearray(actor)

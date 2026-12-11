@@ -3,7 +3,7 @@ import struct
 import unittest
 
 from actor_project import ActorProject, WARDEN
-from native_warden import Rig
+from actor_rig import Rig
 from actor_clips import animset
 import animation as ani
 
