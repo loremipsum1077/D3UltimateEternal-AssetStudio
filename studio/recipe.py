@@ -505,6 +505,7 @@ def build(path, gamedata, target, work, progress=print):
         for e in doc["projects"]:
             project = opened.project(e)
             here = base / e["id"]
+            here.mkdir()
             for rel in e["inputs"]:
                 dst = here / "inputs" / rel
                 dst.parent.mkdir(parents=True, exist_ok=True)
