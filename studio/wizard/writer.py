@@ -5,7 +5,11 @@ from (GameData), the build it writes for (overlay.Target) and, for shelves that 
 from Blender, the exported scene (`body`). It plans its new files first, so the wizard can
 show and check them before anything is written.
 """
+from pathlib import Path
+
 from .overlay import Overlay
+
+INPUTS = "studio_inputs"
 
 
 class Writer:
@@ -47,12 +51,39 @@ class Writer:
         "zones": {file name: text}}."""
         return {"actor": None, "commands": [], "zones": {}}
 
-    def stage(self, out, registry=None, key=None):
+    def stage(self, out, registry=None, key=None, body_folder=None):
+        """Writes the overlay. The user's own inputs go beside its files, in studio_inputs/:
+        the folder exported from Blender (`body_folder`) and each file a field names (a sound),
+        so a recipe can be packed from the overlay (recipe.py). The game never reads them."""
         overlay = self.build()
         if registry is not None:
             self.claim(registry, key)
-        return overlay.write(out, manifest={"shelf": self.shelf, "project": self.project.to_json(),
-                                            "launch": self.launch()})
+        inputs = self.inputs(body_folder)
+        out = overlay.write(out, manifest={"shelf": self.shelf, "project": self.project.to_json(),
+                                           "launch": self.launch(), "inputs": sorted(inputs)})
+        for rel, src in sorted(inputs.items()):
+            dst = out / INPUTS / rel
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            dst.write_bytes(Path(src).read_bytes())
+        return out
+
+    def inputs(self, body_folder=None):
+        """{path under studio_inputs: file} of the user's own inputs to this project."""
+        from .shelves import shelf
+        out = {}
+        if body_folder:
+            body_folder = Path(body_folder)
+            for f in sorted(body_folder.rglob("*")):
+                if f.is_file():
+                    out["body/" + f.relative_to(body_folder).as_posix()] = f
+        wizard = shelf(self.shelf).wizard
+        values = {**self.project.inputs, **self.project.stock}
+        for field in wizard.fields:
+            if field.kind == "file" and values.get(field.key) and field.shown(values):
+                path = Path(values[field.key]).expanduser()
+                if path.is_file():
+                    out[f"files/{field.key}/{path.name}"] = path
+        return out
 
 
 def _collisions(writer):

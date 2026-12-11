@@ -61,7 +61,7 @@ class Context:
         known = Known(self.gamedata, self.target) if self.target is not None else None
         for group in ("Actor", "Appearance", "Anim", "AnimSet", "Monster", "Textures", "GameBalance",
                       "Material", "SoundBank", "Sound", "Particle", "EffectGroup", "Light", "Power",
-                      "AIBehavior", "AIState"):
+                      "AIBehavior", "AIState", "Scene"):
             if known.has_id(group, sno) if known else self.gamedata.has_id(group, sno):
                 return True
         return False

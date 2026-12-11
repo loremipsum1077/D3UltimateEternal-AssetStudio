@@ -1,15 +1,40 @@
 # D3 Ultimate Eternal Asset Studio
 
 Open your own copy of Diablo III, browse everything the game is made of, and add your own
-monsters, items, sounds and places without ever touching the original files.
+monsters, items, sounds and places without ever touching the original files, then share them
+with others who own the game.
 
-> **Early work.** What is here today: the library (every file of a PS4 or Switch copy indexed,
-> exported to JSON, PNG, WAV and glTF, and written back byte for byte), the **D3 Studio**
-> Blender add-on with a library browser, and wizards for a new **monster** made in Blender
-> (its own stats, drops, zone and attacks), **looks**, **items**, **animation**, **sound**,
-> **effects** and player **skills**, each tested in game with one button. Places are browsable
-> now and get their wizard next.
-> See [the roadmap](docs/ROADMAP.md) for where it is going.
+> **1.0 release candidate.** The library (every file of a PS4 or Switch copy indexed, exported
+> to JSON, PNG, WAV and glTF, and written back byte for byte), the **D3 Studio** Blender add-on
+> with a library browser, and wizards for **monsters**, **looks**, **items**, **animation**,
+> **sound**, **effects**, player **skills** and **places** (zones of your own with your
+> monsters and props), each tested in game with one button, and **recipes** to share what you
+> made with players who own the game. See [the roadmap](docs/ROADMAP.md) and
+> [the release notes](docs/RELEASE-NOTES-1.0.md).
+
+## Getting started
+
+**Playing something someone made.** You need your own copy of Diablo III: Eternal Collection
+2.7.7 (PS4 or Switch), an [NSD3Recomp](https://github.com/loremipsum1077/NSD3Recomp) build with
+its Cheats and Loose Files mods, this repository, Python 3.10+ with NumPy and Blender.
+
+1. Set up once: build NSD3Recomp, index your copy into a library and install the add-on
+   ([docs/TRYING-THE-WIZARDS.md, section 1](docs/TRYING-THE-WIZARDS.md#1-set-up-once)).
+2. In Blender's **D3 Studio** sidebar, **Import recipe** and pick the `.d3recipe.zip` you were
+   given. The studio checks it holds nothing of the game's, then builds every part of it from
+   your own copy into your work folder.
+3. **Test in game**. Or from a terminal:
+
+   ```sh
+   python3 studio/studio.py recipe build thing.d3recipe.zip --library ~/d3-library/switch --build switch --work ~/d3-work
+   python3 studio/studio.py launch <the folder it prints> --game /path/to/build/d3
+   ```
+
+**Making your own.** Follow [docs/TRYING-THE-WIZARDS.md](docs/TRYING-THE-WIZARDS.md): one
+section per wizard, each from New to seeing it in the game, about an hour the first time. Make
+models, rigs, clips and pictures in Blender; the wizards turn them into the game's files in a
+private overlay that only a test build reads. When it is ready, **Export recipe** makes the file
+you share.
 
 ## Your own copy
 
@@ -120,16 +145,27 @@ python3 studio.py stage ~/wisp.d3studio.json --library ~/d3-library/switch --bui
 python3 studio.py launch ~/wisp-overlay --game /path/to/build/d3
 ```
 
-## Looks, items, animation, sound, effects and skills
+## Looks, items, animation, sound, effects, skills and places
 
-Six more wizards work the same way, each on its shelf: **Look** (a stock actor with new
+Seven more wizards work the same way, each on its shelf: **Look** (a stock actor with new
 pictures or a reshaped body), **Item** (a new item with its own name in every language, icon,
 affixes, rarity and drop source), **Animation** (a stock clip edited in Blender and written back
 on its rig, with its events), **Sound** (a sound file as a new bank, played by a clip),
-**Effect** (a particle system with your colours and texture, and a light, previewed in Blender)
-and **Skill** (a new player skill for one class: name, description, damage, cost, cooldown,
-icon, effect, sound and one rune, in the game's skill menu). Try each, from a fresh clone to the
-game: [docs/TRYING-THE-WIZARDS.md](docs/TRYING-THE-WIZARDS.md).
+**Effect** (a particle system with your colours and texture, and a light, previewed in Blender),
+**Skill** (a new player skill for one class: name, description, damage, cost, cooldown,
+icon, effect, sound and one rune, in the game's skill menu) and **Place** (a zone of the game's
+tiles laid out in Blender, with its start, waypoint, boss and ways out, your monsters among the
+game's, a pin on an act's map, and props of your own that heroes and monsters walk around). Try
+each, from a fresh clone to the game: [docs/TRYING-THE-WIZARDS.md](docs/TRYING-THE-WIZARDS.md).
+
+## Sharing: recipes
+
+A recipe (`studio.py recipe pack|check|show|build`, or **Export recipe** and **Import recipe** in
+the add-on) is one small file with your answers, your own inputs and the names of the stock
+files you picked. It never holds a game file or anything made from one; whoever opens it builds
+it from their own copy, and a recipe made on PS4 data builds on a Switch copy and the other way
+round. Every recipe passes this repository's leak guard and a check for private details (paths
+of your computer, your user name) before it is written.
 
 Adding a wizard for another shelf: [docs/ADDING-A-SHELF.md](docs/ADDING-A-SHELF.md).
 
@@ -140,7 +176,7 @@ Adding a wizard for another shelf: [docs/ADDING-A-SHELF.md](docs/ADDING-A-SHELF.
 | `studio/export_glb.py` | Exports one skinned mesh and a clip to glTF |
 | `studio/animation.py`, `studio/blender_track.py` | Reads native animations and writes a bone's translation track back from Blender |
 | `studio/blender_studio.py`, `studio/build_blender_addon.py` | The D3 Studio Blender add-on: settings, library browser, every shelf's wizard, Stage and test |
-| `studio/wizard/` | The wizard framework (project file, steps, validator, overlay, ID registry, test launch) and the Monster (with its Attacks step), Look, Item, Animation, Sound, Effect and Skill wizards |
+| `studio/wizard/` | The wizard framework (project file, steps, validator, overlay, ID registry, test launch) and the Monster (with its Attacks step), Look, Item, Animation, Sound, Effect, Skill and Place wizards |
 | `studio/texture_writer.py`, `studio/material_writer.py`, `studio/names.py` | Shared writers: textures (Switch and PS4 layouts, mips), material copies, names in every language |
 | `studio/clip_writer.py`, `studio/sound_writer.py` | Clips written back on a stock rig, with events; sound banks of Ogg Vorbis samples |
 | `studio/effect_writer.py`, `studio/blender_effect_preview.py` | Particles, lights and effect groups from stock ones; the effect's preview in Blender |
@@ -151,6 +187,9 @@ Adding a wizard for another shelf: [docs/ADDING-A-SHELF.md](docs/ADDING-A-SHELF.
 | `studio/actor_body.py`, `studio/actor_rig.py` | Write an original mesh, rig, hardpoints and clips under new asset IDs |
 | `studio/blender_wizard_sample.py` | Makes a sample monster only through the add-on's buttons (the phase 2 gate) |
 | `studio/blender_bell_warden.py`, `studio/blender_cinder_wisp.py` | Two sample monsters authored from scratch in Blender |
+| `studio/wizard/place.py`, `studio/blender_place.py`, `studio/blender_place_sample.py` | The Place wizard, the add-on's layout tools, and a sample layout made with them |
+| `studio/navzone.py`, `studio/prop_writer.py`, `studio/zone_file.py` | A tile's walkable ground (rebuilt, and cut under props), props from Blender meshes, NSD3Recomp zone files |
+| `studio/recipe.py` | Recipes: pack, check, show and build |
 
 Step-by-step commands and what each step was tested on: [docs/PROOF-NOTES.md](docs/PROOF-NOTES.md).
 

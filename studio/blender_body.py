@@ -14,6 +14,8 @@ export_scene() writes what a shelf's SCENE declaration names (wizard/look.py SCE
                  the clip's frame rate, each bone's world matrix (clip_writer.py)
     meshes.json  for a mesh field: every mesh of the same Appearance that Export to Blender
                  brought in (Appearance_<sno>_<subobject>), its vertices in game units, in order
+    layout.json, props/<kind>.json and .rgba
+                 for a layout field: the Place tools' layout (blender_place.export_layout)
 
 SceneAdapter answers the wizard's questions about the scene (wizard/context.py).
 """
@@ -319,6 +321,15 @@ def export_scene(spec, values, scene, out):
         fps = float(values.get(rate_key) or 30)
         (out / f"{key}.json").write_text(json.dumps(sample_world(scene, action, fps), allow_nan=False))
         wrote.append(f"{key}.json")
+    for key in spec.get("layouts", ()):
+        name = values.get(key)
+        if not name:
+            continue
+        root = bpy.data.objects.get(name)
+        if root is None or not root.get("d3_layout"):
+            raise ValueError(f"{key}: {name!r} is not a layout the Place tools made")
+        import blender_place
+        wrote += blender_place.export_layout(root, out)
     return wrote
 
 

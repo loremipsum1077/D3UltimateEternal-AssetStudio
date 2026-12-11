@@ -8,8 +8,9 @@ only a test build reads. Nothing in your game copy or your saves changes.
 You need your own copy of Diablo III: Eternal Collection 2.7.7 (PS4 or Switch). Nothing from the
 game is in this repository; every file the wizards write is built from your copy.
 
-Sections 2 to 5 came with phase 3 (looks, items, animation, sound), and 6 to 8 with phase 4
-(effects, monster attacks, skills). Each is on its own; 7 and 8 use the overlay that 6 makes.
+Sections 2 to 5 came with phase 3 (looks, items, animation, sound), 6 to 8 with phase 4
+(effects, monster attacks, skills), and 9 and 10 with phase 5 (places and recipes). Each is on
+its own; 7 and 8 use the overlay that 6 makes, and 9 can use a Monster or Item overlay.
 
 ## 1. Set up once
 
@@ -213,7 +214,88 @@ python3 studio/studio.py stage ~/work/bolt.d3studio.json --library ~/d3-library/
 python3 studio/studio.py launch ~/work/bolt-overlay --game /path/to/build/d3
 ```
 
-## 9. What you should see
+
+## 9. Place: a zone of your own
+
+A Place is a zone made of the game's own tiles: your layout of them, where heroes arrive, a
+waypoint, a boss and ways out, which monsters live there (the game's, and up to two of your
+Monster projects), its name and pin on an act's map, and props of your own modelled in Blender.
+The game's monsters, chests and shrines come with the tiles; props you place cut a hole in the
+ground they stand on, so heroes and monsters walk around them.
+
+1. Make the layout in Blender. With the add-on's settings filled in, run the sample script, or
+   do the same by hand on the **Wizard** tab of a Place project (its **Layout** box):
+
+   ```sh
+   blender -b --python studio/blender_place_sample.py -- settings.json "Sunken Reliquary.blend"
+   ```
+
+   (`settings.json` is the add-on's settings as JSON, as `blender_wizard_sample.py` takes them.)
+   By hand: **New layout** makes the root empty; put the 3D cursor where a tile's corner goes
+   and press **Add tile** to pick one of the game's tiles from your library (it snaps to 10 feet;
+   its walkable ground is drawn so you can see where things can stand). **Import layout** brings
+   in a zone file or the hideout builder's `layout.txt` instead. The four marker buttons add the
+   **start**, **waypoint**, **boss** and a **way out** at the cursor; turn a marker about Z to
+   face it. Any other mesh you parent to the layout is a prop: its mesh data is its kind (two
+   objects with one mesh are the same prop), its rotation about Z and its uniform scale go in the
+   zone, and the first picture in its material is its colour atlas (a square of 32 to 512
+   pixels). Up to four kinds of prop in a place.
+2. **New** on the Place shelf. Step 1: the name on the map, the act whose map it is on and the
+   pin's position. Step 2: **Tiles from** "A layout in Blender" and pick the layout's root
+   empty (or a zone file, or the small sample layout). Step 3: a stock boss, and whether to add
+   a waypoint and a way out to town when the layout has none. Step 4: whose monsters
+   (**Spawn like** a level area), how many, and your Monster projects' overlays with the share of
+   the ordinary groups each takes (an Item project's overlay whose item a monster drops works
+   too). Step 5: the sky (a stock world), and whether props block everything or only walking.
+3. **Test in game** starts a throwaway hero at your start, at level 20. Your props stand where
+   you put them; walk further in for the monsters (they come with the tiles, not the first
+   room); the way out takes you to town.
+
+From the command line the layout is the folder the add-on exports (`layout.json`, and
+`props/<kind>.json` and `.rgba` for each prop):
+
+```sh
+python3 studio/studio.py new place ~/work/vault.d3studio.json --library ~/d3-library/switch \
+  --set display_name="The Sunken Reliquary" --set layout_from=blender --set monster_overlay_1=$HOME/work/wisp-overlay
+python3 studio/studio.py stage ~/work/vault.d3studio.json --library ~/d3-library/switch --build switch \
+  --body ~/work/bodies/vault-layout --out ~/work/vault-overlay
+python3 studio/studio.py launch ~/work/vault-overlay --game /path/to/build/d3
+```
+
+What it cannot do yet: a walkable floor of your own (a new tile from a Blender mesh). Props
+stand on the game's tiles; the ground under each is cut, but no new ground is made. Tiles at
+the outer edge of some outdoor levels keep pathing data the studio cannot rebuild, and props
+cannot stand on those (the wizard says which).
+
+## 10. Recipes: share what you made
+
+A recipe is one small file that holds your answers and your own inputs (meshes, rigs, clips,
+pictures, sounds and layouts you made in Blender), plus the names of the stock files you picked
+and which copy it was made on. It holds no game file and nothing made from one: whoever opens it
+builds every project again from **their own** copy, PS4 or Switch.
+
+1. Stage the last project of what you want to share (a Place, say). It brings the projects it
+   uses with it: the Item its monster drops, the Monster, the Effect of its attack.
+2. **Export recipe** (below the wizard) writes `<name>.d3recipe.zip`. Before it writes anything
+   it runs the same leak guard as this repository and refuses files that are not yours, paths
+   of your computer, your user name or the computer's name.
+3. On the other side, **Import recipe** checks it, then stages every project in turn from that
+   computer's own library, for the build kind in its settings, and opens the last project.
+   **Test in game** plays it.
+
+```sh
+python3 studio/studio.py recipe pack ~/work/vault-overlay --out ~/vault.d3recipe --zip
+python3 studio/studio.py recipe check ~/vault.d3recipe.zip --library ~/d3-library/switch
+python3 studio/studio.py recipe show ~/vault.d3recipe.zip
+python3 studio/studio.py recipe build ~/vault.d3recipe.zip --library ~/d3-library/ps4 --build ps4 \
+  --pack /path/to/ps4/pack --work ~/work-ps4
+```
+
+A recipe cannot carry a stock mesh you reshaped (the Look wizard's mesh edits), a stock clip you
+edited (the Animation wizard) or a stock texture you painted over: those are the game's work with
+your changes. Share the project file instead; the other person makes the same edit on their copy.
+
+## 11. What you should see
 
 | Wizard | In the game |
 | --- | --- |
@@ -224,8 +306,10 @@ python3 studio/studio.py launch ~/work/bolt-overlay --game /path/to/build/d3
 | Effect | Your particles on the hero's hardpoint every few seconds, in your colours, with the light |
 | Monster attacks | In your zone, your monsters attack with the new power: its range and cooldown, the effect and sound on each hit, the hero's health dropping at your damage |
 | Skill | In the skill menu, your skill beside the stock one with its name, icon, description and rune; cast on monsters, your effect and damage numbers |
+| Place | Your zone's name over the screen, your props where you put them (heroes cannot walk through them), the game's monsters with yours among them further in, the boss, and the way out to town |
+| Recipe | The same zone, monsters, drops and props, built on another copy from the recipe alone |
 
-## 10. When something is wrong
+## 12. When something is wrong
 
 - **"choose a new overlay folder"**: Stage never writes into a folder that exists. Stage again
   (the add-on names each overlay by the time), or pick another `--out`.
@@ -243,4 +327,10 @@ python3 studio/studio.py launch ~/work/bolt-overlay --game /path/to/build/d3
   animation; a channelled skill (a beam) has none. Start from a skill that hits once a cast.
 - **The monsters never come**: they are the zone's ordinary groups, at the share you chose. Walk
   further into the zone, or raise **Share of its groups**.
+- **"no free ground there"** with the `at` cheat on a prop's spot: that is the hole the prop cut,
+  as it should be.
+- **A recipe "holds a private detail"**: a path of your computer or your user name got into an
+  answer (a name field, say). Change the answer and stage again.
+- **"this copy has no Scene …"** when building a recipe: the maker used a tile your copy does not
+  have (an update's tile on an older copy). Both copies need 2.7.7.
 - Logs: each test writes its save folder and a `.log` beside it in your work folder.
