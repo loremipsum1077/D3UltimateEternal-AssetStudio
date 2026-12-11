@@ -1,4 +1,7 @@
-"""Resolve base and master material slots from a PS4-data desktop pack."""
+"""Resolve base and master material slots from a PS4-data desktop pack or a library.
+
+root is a pack folder (Material/<sno>.mat, Textures/<sno>.tex) or an object with
+material(sno) -> bytes and texture_png(sno, ffmpeg) -> PNG bytes."""
 import struct
 
 import animation as ani
@@ -45,7 +48,8 @@ def material(data, subobject_hash, look, root):
     local = bindings(data, p+0x18)
     master = struct.unpack_from("<i", data, p+0x80)[0]
     if master >= 0:
-        external = read_local(root/"Material"/f"{master}.mat")
+        external = (root.material(master) if hasattr(root, "material")
+                    else read_local(root/"Material"/f"{master}.mat"))
         if len(external) < 16+0x88 or ani.uint(external, 0) != 0xDEADBEEF or ani.uint(external,16) != master:
             raise ValueError("wrong master material header or SNO")
         resolved = bindings(external, 16+0x20)
@@ -75,8 +79,9 @@ def gltf_materials(glb, root, app, material_hash, look, ffmpeg, all_looks=False)
         for slot, sno in sorted(slots.items()):
             if sno not in decoded:
                 try:
-                    payload = to_png(read_local(root/"Textures"/f"{sno}.tex"), sno, ffmpeg)
-                except (OSError, ValueError):
+                    payload = (root.texture_png(sno, ffmpeg) if hasattr(root, "texture_png")
+                               else to_png(read_local(root/"Textures"/f"{sno}.tex"), sno, ffmpeg))
+                except (OSError, ValueError, KeyError):
                     failed[str(slot)] = "texture missing or unsupported"
                     continue
                 view = glb.binary_view(payload)

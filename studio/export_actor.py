@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Export an indexed PS4 actor's skinned high-detail subobjects and AnimSet clips."""
+"""Export an actor's skinned high-detail subobjects and AnimSet clips.
+
+Two sources: staged PS4 CPKs with a desktop pack (--cpk, --pack), or a library made by
+library.py index from a PS4 or Switch copy (--library). From a library the PS4's
+Appearance is laid out as the Switch's (NSD3Recomp ps4pack), and textures are decoded
+by texture_png, without FFmpeg."""
 import argparse
 from contextlib import ExitStack
 import json
@@ -7,7 +12,7 @@ from pathlib import Path
 import struct
 
 import animation as ani
-from actor_clips import CPK, catalog
+from actor_clips import CPK, catalog, catalog_from
 from export_glb import export, appearance, append_clip, Glb
 from textures import read_local
 
@@ -36,10 +41,60 @@ def save_maps(raw, folder):
     return maps, len(variants), unavailable
 
 
+class LibrarySource:
+    """Actor, AnimSet, Anim, Appearance, Material and Textures read from a library."""
+
+    def __init__(self, library, types=None):
+        import game_copy
+        self.lib, self.types = library, types
+        self.groups = {g: game_copy.GROUPS[g] for g in (1, 6, 8)}
+
+    def catalog(self, actor):
+        rows = [(r["grp"], r["sno"], r["name"]) for g in self.groups for r in self.lib.group(g)]
+
+        def load(path):
+            folder, _, name = path.partition("\\")
+            entry = self.lib.find(name.rsplit(".", 1)[0], folder)
+            if entry["size"] > ani.MAX_ASSET:
+                raise ValueError(f"archive member too large: {path}")
+            return self.lib.platform, self.lib.read(entry)
+        try:
+            return catalog_from(load, rows, actor)
+        except KeyError as err:
+            raise ValueError(str(err)) from err
+
+    def _read(self, sno, group):
+        return self.lib.read(self.lib.find(sno, group))
+
+    def appearance(self, sno):
+        data = self._read(sno, "Appearance")
+        if self.lib.platform == "ps4":
+            import recomp_tools
+            recomp_tools.use("ps4")
+            import ps4pack
+            if self.types is None:
+                raise ValueError("a PS4 Appearance needs the type tables (--types or the index's)")
+            if not isinstance(self.types, dict):
+                self.types = ps4pack.load_types(self.types)
+            data = ps4pack.convert_model(data, self.types, data[:16])
+        return data
+
+    def material(self, sno):
+        return self._read(sno, "Material")
+
+    def texture_png(self, sno, ffmpeg=None):
+        import texture_png
+        try:
+            return texture_png.to_png(self._read(sno, "Textures"), self.lib.platform)[0]
+        except texture_png.TextureError as err:
+            raise ValueError(str(err)) from err
+
+
 def bundle(actor, archives, pack, out, look, ffmpeg, all_looks=False):
-    report, clips = catalog(archives, actor)
+    """archives: [(name, CPK)] with pack a desktop pack folder, or a LibrarySource as both."""
+    report, clips = archives.catalog(actor) if hasattr(archives, "catalog") else catalog(archives, actor)
     sno = report["appearance"]
-    app = read_local(pack/"Appearance"/f"{sno}.app")
+    app = pack.appearance(sno) if hasattr(pack, "appearance") else read_local(pack/"Appearance"/f"{sno}.app")
     if ani.uint(app,16) != sno:
         raise ValueError("Appearance file does not match the actor's SNO")
     count = ani.uint(app,16+0x60)
@@ -102,14 +157,30 @@ def bundle(actor, archives, pack, out, look, ffmpeg, all_looks=False):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("actor")
-    p.add_argument("--cpk", required=True, action="append", type=Path)
-    p.add_argument("--pack", required=True, type=Path)
+    p.add_argument("--cpk", action="append", type=Path, help="staged PS4 CPK, with --pack")
+    p.add_argument("--pack", type=Path, help="desktop pack folder (Appearance, Material, Textures)")
+    p.add_argument("--library", type=Path, help="a library folder (library.py index), PS4 or Switch")
+    p.add_argument("--types", help="types277.json for a PS4 library (default: the index's)")
     p.add_argument("--out-dir", required=True, type=Path)
     p.add_argument("--look", default=0, type=int)
     p.add_argument("--all-looks", action="store_true")
     p.add_argument("--ffmpeg", default="ffmpeg")
     args = p.parse_args()
+    if bool(args.library) == bool(args.cpk or args.pack) or (args.cpk and not args.pack):
+        p.error("give --library, or --cpk with --pack")
     try:
+        if args.library:
+            import library_index
+            library_index.outside_git(args.out_dir)
+            lib = library_index.Library(args.library)
+            try:
+                source = LibrarySource(lib, args.types or lib.meta.get("types"))
+                result = bundle(args.actor, source, source, args.out_dir, args.look, None, args.all_looks)
+            finally:
+                lib.close()
+            print(f"{len(result['exportedSubobjects'])} mesh entries, "
+                  f"{result['exportedAnimationCount']} animations each")
+            return
         with ExitStack() as scopes:
             archives = []
             for path in args.cpk:
@@ -119,7 +190,7 @@ def main():
             result = bundle(args.actor,archives,args.pack,args.out_dir,args.look,args.ffmpeg,args.all_looks)
         print(f"{len(result['exportedSubobjects'])} mesh entries, "
               f"{result['exportedAnimationCount']} animations each")
-    except (OSError, ValueError, struct.error, AssertionError) as err:
+    except (OSError, ValueError, KeyError, struct.error, AssertionError) as err:
         p.exit(1,f"actor export: {err}\n")
 
 

@@ -77,8 +77,10 @@ def uv(data, at, domain):
 
 def appearance(data, subobject):
     b = ani.HEADER
-    if len(data) > ani.MAX_ASSET or unpack(data, 0, "II") != (0xDEADBEEF, 305):
-        raise ValueError("expected a converted PS4 Appearance with version 305")
+    # 305: a PS4 Appearance in the Switch layout (ps4pack --models); 306: the Switch's own.
+    if len(data) > ani.MAX_ASSET or unpack(data, 0, "I")[0] != 0xDEADBEEF or \
+            unpack(data, 4, "I")[0] not in (305, 306):
+        raise ValueError("expected an Appearance in the Switch layout (version 305 or 306)")
     nb = ani.uint(data, b + 0x14)
     bones = exact(data, b + 0x18, nb, 0x100, 0x228)
     hashes, parents, binds, inverses = [], [], [], []
