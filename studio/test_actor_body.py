@@ -2,7 +2,7 @@
 import struct
 import unittest
 
-from import_warden import pack_geometry, rgba_atlas, weight_bytes
+from actor_body import pack_geometry, rgba_atlas, weight_bytes
 
 
 class WardenPacking(unittest.TestCase):

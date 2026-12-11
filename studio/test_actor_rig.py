@@ -6,7 +6,7 @@ import unittest
 from actor_clips import animset
 import animation as ani
 from export_glb import compose, curve, sample
-from native_warden import IDLE, SLAM, SET, Rig, make_set, native_clip
+from actor_rig import IDLE, SLAM, SET, Rig, make_set, native_clip
 
 
 ROOT=(0,0,0,1,0,0,0,1)

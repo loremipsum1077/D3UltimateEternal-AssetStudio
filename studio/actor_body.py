@@ -1,4 +1,9 @@
-"""Stage an authored Blender mesh on the Skeleton A rig in a new local overlay."""
+"""Write an authored skinned mesh and atlas on the body template (Skeleton A's storage layout).
+
+The template supplies only the packed-geometry and material layout; every vertex, bone and
+pixel is the author's. Used by the Monster wizard (wizard/monster.py) and by the Bell
+Warden sample (`python3 actor_body.py --mesh ... --pack ... --cpk ... --out ...`).
+"""
 import argparse
 import json
 import math
@@ -16,7 +21,7 @@ from textures import level, png, read_local
 
 HEADER = 16
 ACTOR, APP, TEX = 910307, 910308, 910309
-DONOR_ACTOR, DONOR_APP, DONOR_TEX = 5393, 15379, 48550
+TEMPLATE_ACTOR, TEMPLATE_APP, TEMPLATE_TEX = 5393, 15379, 48550
 
 
 def append_section(out, payload):
@@ -27,8 +32,10 @@ def append_section(out, payload):
 
 
 def require(data, sno, version=None):
+    # The PS4 pack's Appearance files are version 305, the Switch's 306, with one layout.
+    versions = {305, 306} if version == 305 else {version}
     if (ani.uint(data,0) != 0xDEADBEEF or ani.uint(data,HEADER) != sno
-            or (version is not None and ani.uint(data,4) != version)):
+            or (version is not None and ani.uint(data,4) not in versions)):
         raise ValueError("unexpected donor id or version")
 
 
@@ -84,7 +91,7 @@ def pack_geometry(doc, expected):
 
 
 def make_appearance(donor, doc, rig=None, project=WARDEN):
-    require(donor,DONOR_APP,305)
+    require(donor,TEMPLATE_APP,305)
     hashes,_,_,_,_=appearance(donor,2)
     names = [f"Bone_{h:08x}" for h in hashes] if rig is None else rig.names
     palette, center, half, step, vertices, indices=pack_geometry(doc,names)
@@ -164,7 +171,7 @@ def rgba_atlas(size):
 
 
 def make_texture(donor,size=128,*,project=WARDEN,rgba=None):
-    require(donor,DONOR_TEX,66)
+    require(donor,TEMPLATE_TEX,66)
     # Use the existing PS4 pack writer for the already-supported GPU layout.
     import recomp_tools
     recomp_tools.use("ps4")
@@ -194,8 +201,8 @@ def make_texture(donor,size=128,*,project=WARDEN,rgba=None):
 
 
 def make_actor(data,project=WARDEN):
-    require(data,DONOR_ACTOR)
-    if ani.uint(data,HEADER+0x14)!=DONOR_APP:
+    require(data,TEMPLATE_ACTOR)
+    if ani.uint(data,HEADER+0x14)!=TEMPLATE_APP:
         raise ValueError("reference actor does not use reference rig")
     result=bytearray(data)
     struct.pack_into("<I",result,HEADER,project.base)
@@ -228,9 +235,9 @@ def build(mesh,pack,cpk,out,rig=None,*,texture=None,validate_only=False):
             raise ValueError("ID/name collides with the loose pack")
     if rig is not None:
         actor=rig.bind_actor(actor)
-    app=make_appearance(read_local(pack/"Appearance"/f"{DONOR_APP}.app"),mesh,rig,project)
+    app=make_appearance(read_local(pack/"Appearance"/f"{TEMPLATE_APP}.app"),mesh,rig,project)
     size,rgba=texture if texture is not None else (128,None)
-    tex,atlas=make_texture(read_local(pack/"Textures"/f"{DONOR_TEX}.tex"),size,project=project,rgba=rgba)
+    tex,atlas=make_texture(read_local(pack/"Textures"/f"{TEMPLATE_TEX}.tex"),size,project=project,rgba=rgba)
     expected=len(mesh["triangles"])
     *_,primitives=appearance(app,0)
     if sum(len(m[3])//3 for m in primitives)!=expected:

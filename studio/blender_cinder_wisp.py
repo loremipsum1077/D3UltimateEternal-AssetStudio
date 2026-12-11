@@ -1,13 +1,17 @@
-"""Create an independent four-joint actor to exercise the Asset Studio panel."""
+"""Cinder Wisp: an original four-joint sample monster, built from scratch in Blender.
+
+    blender --background --factory-startup --python blender_cinder_wisp.py -- "Cinder Wisp.blend"
+
+Its body, rig, atlas and its four clips (hover, flare, drift, gutter) are all made here; no
+part of any game file is used. Open the file and run the Monster wizard in the D3 Studio
+sidebar, or blender_wizard_sample.py to run it unattended.
+"""
 import math
 from pathlib import Path
 import sys
 
 import bpy
 from mathutils import Vector
-
-sys.path.insert(0,str(Path(__file__).resolve().parent))
-import blender_panel as d3_asset_studio
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene=bpy.context.scene
@@ -108,6 +112,18 @@ attack=action("Wisp · Flare",[
     ("LeftShard","location",[(1,(0,0,0)),(23,(0,.53,.52)),(31,(.12,-.62,-.33)),(50,(0,0,0))]),
     ("RightShard","location",[(1,(0,0,0)),(23,(0,-.53,.52)),(31,(.12,.62,-.33)),(50,(0,0,0))]),
 ])
+walk=action("Wisp · Drift",[
+    ("Core","location",[(1,(0,0,.1)),(13,(.18,0,.3)),(25,(0,0,.1))]),
+    ("Crown","rotation_euler",[(1,(.2,0,-.12)),(13,(.3,.08,.05)),(25,(.2,0,-.12))]),
+    ("LeftShard","rotation_euler",[(1,(0,.3,0)),(13,(-.1,.1,.3)),(25,(0,.3,0))]),
+    ("RightShard","rotation_euler",[(1,(0,-.3,0)),(13,(.1,-.1,-.3)),(25,(0,-.3,0))]),
+])
+death=action("Wisp · Gutter",[
+    ("Core","location",[(1,(0,0,0)),(10,(0,0,.5)),(36,(0,0,-2.6))]),
+    ("Crown","rotation_euler",[(1,(0,0,0)),(10,(.4,.2,.6)),(36,(1.4,.3,2.4))]),
+    ("LeftShard","location",[(1,(0,0,0)),(36,(.4,-1.6,-1.2))]),
+    ("RightShard","location",[(1,(0,0,0)),(36,(.4,1.6,-1.2))]),
+])
 rig.animation_data.action=idle
 rig.animation_data.action_slot=idle.slots[0]
 scene.frame_end=50
@@ -118,12 +134,7 @@ atlas=bpy.data.images.new("Wisp color atlas",width=64,height=64,alpha=True)
 atlas.pixels[:]=[v for y in range(64) for x in range(64)
                  for v in (*[c*(.86+.12*math.sin(y*.6+x*.27)**2) for c in colors[x//16]],1)]
 atlas.pack()
-d3_asset_studio.register()
-s=scene.d3_assets
-s.rig,s.idle,s.attack,s.atlas=rig,idle,attack,atlas
-s.actor_name,s.asset_id="CinderWisp",910420
-s.idle_end,s.attack_end,s.contact=49,50,31
-s.damage,s.radius,s.reach,s.cooldown=8,3.1,9,1.5
+atlas.use_fake_user=True
 scene.frame_set(17)
 for scr in bpy.data.screens:
     for area in scr.areas:
