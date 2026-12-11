@@ -25,6 +25,7 @@ from pathlib import Path
 import bpy
 
 TILE, MARKER, TO, FILL, LIT = "d3_scene", "d3_marker", "d3_to", "d3_fill", "d3_lit"
+ORDER = "d3_order"          # tiles keep the order they were added in (the zone file's)
 KINDS = ("start", "waypoint", "boss", "exit")
 SNAP = 10.0
 
@@ -112,6 +113,7 @@ def add_tile(context, root, gamedata, name, x, y, fill=False):
         mesh.update()
     obj = bpy.data.objects.new(f"tile.{name}", mesh)
     obj[TILE] = name
+    obj[ORDER] = sum(1 for o in root.children_recursive if is_tile(o))
     if fill:
         obj[FILL] = 1
     obj.location = (round(x / SNAP) * SNAP, round(y / SNAP) * SNAP, 0)
@@ -189,7 +191,7 @@ def layout_of(root):
     """The layout under `root` as zone_file's dict, and {prop kind: an object of it}."""
     layout = {"scenes": [], "placed": []}
     kinds = {}
-    for obj in sorted(root.children_recursive, key=lambda o: o.name):
+    for obj in sorted(root.children_recursive, key=lambda o: (o.get(ORDER, 1 << 30), o.name)):
         x, y = obj.matrix_world.translation.x, obj.matrix_world.translation.y
         if is_tile(obj):
             tile = {"name": obj[TILE], "x": round(x, 2), "y": round(y, 2)}

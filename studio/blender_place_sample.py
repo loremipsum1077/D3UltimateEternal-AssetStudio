@@ -42,7 +42,7 @@ TILES = (("trDun_Cath_E_Entrance_02", 480, 240), ("trDun_Cath_NSW_01", 480, 480)
 for name, x, y in TILES:
     scene.cursor.location = (x, y, 0)
     assert bpy.ops.d3studio.place_tile("EXEC_DEFAULT", choice=name) == {"FINISHED"}, name
-for kind, x, y, angle in (("start", 545, 400, 90), ("boss", 560, 1260, 270), ("exit", 525, 400, 90)):
+for kind, x, y, angle in (("start", 545, 400, 90), ("boss", 580, 1342, 270), ("exit", 525, 400, 90)):
     scene.cursor.location = (x, y, 0)
     assert bpy.ops.d3studio.place_marker(kind=kind) == {"FINISHED"}
     context.view_layer.objects.active.rotation_euler.z = math.radians(angle)
