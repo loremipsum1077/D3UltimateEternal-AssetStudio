@@ -522,7 +522,7 @@ class D3STUDIO_OT_export(bpy.types.Operator):
             from export_actor import LibrarySource, bundle
             out = work(prefs, "exports", f"{row.sno}")
             source = LibrarySource(gd.lib, str(gd.types.path))
-            report = bundle(str(row.sno), source, source, out, 0, None)
+            report = bundle(row.label, source, source, out, 0, None)
         except (ValueError, KeyError, OSError) as err:
             return fail(self, err)
         for sub in report["exportedSubobjects"]:
