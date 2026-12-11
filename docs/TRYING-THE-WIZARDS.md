@@ -67,8 +67,9 @@ game as an actor of its own beside the stock one.
 3. **New** on the Look shelf. Step 1: stock actor `Sword_norm_base_01`, an asset name (say
    `EmberSword`). Step 2: map 1 is already the sword's diffuse map; pick your picture as
    **Map 1: new picture**. Step 3 (optional): an edited copy of the mesh, same vertices.
-4. **Test in game** spawns the new actor beside the hero. To see it in a hero's hand, go on to
-   the Item wizard.
+4. **Stage files**. A weapon or armour look shows in the game through an item: go on to the
+   Item wizard and pick this overlay as the item's model. (A monster's look is different:
+   **Test in game** spawns it beside the hero.)
 
 ```sh
 python3 studio/studio.py new look ~/work/sword.d3studio.json --library ~/d3-library/switch \
@@ -116,11 +117,15 @@ A **Sound** project brings a sound file into the game as a sound bank of its own
 clip play it.
 
 1. Make or find a sound (WAV, FLAC, MP3 or Ogg; mono or stereo; short for an effect).
-2. **New** on the Sound shelf. Step 1: the sound file, a stock sound whose reach and priority
+2. Make an Animation project for the clip that plays it, and stage it. A monster plays its
+   clips' events in a fight; standing calm, its idle's events are not played. So for a sound
+   you hear each time, use an attack clip (`Skeleton_AttackNew` for `Skeleton_A`; the
+   Animation wizard needs no Blender action to copy a clip as it is).
+3. **New** on the Sound shelf. Step 1: the sound file, a stock sound whose reach and priority
    it takes (`Monster_SkeletonAttack`), an asset name. Step 2: volume and pitch variation.
    Step 3: **Played by**: an Animation project's overlay folder and the frame to play it at.
-3. **Test in game** spawns the Animation project's monster; its clip plays your sound at that
-   frame each time round.
+4. **Test in game** spawns the Animation project's monster beside the hero; each time it
+   attacks, your sound plays at that frame.
 
 The sound is written as Ogg Vorbis, and plays on both the PS4-data and the Switch-data builds:
 NSD3Recomp's sound host decodes Ogg Vorbis whatever the platform. The game's own PS4 banks are
@@ -130,7 +135,7 @@ ATRAC9; the studio does not write ATRAC9, which only a real PS4 would need.
 
 | Wizard | In the game |
 | --- | --- |
-| Look | `spawn AssetStudio_<name>`: the stock model with your pictures |
+| Look | A monster: spawned beside the hero with your pictures. A weapon or armour: on the hero who equips the Item that uses it |
 | Item | The item in the inventory: its name in orange (legendary), your icon, its affixes; equipped, its model in hand. From a monster: an orange "unidentified" drop when it dies |
 | Animation | The copied monster moving with your edit (an idle stands still and plays it in a loop) |
 | Sound | Your sound when the clip reaches its frame. With `D3_LOOSE_LOG=1` the build's log names `SoundBank/AssetStudio_<name>/0000.ogg` when it is first played |

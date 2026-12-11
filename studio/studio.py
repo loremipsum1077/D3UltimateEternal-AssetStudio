@@ -70,7 +70,11 @@ def assign(project, wizard, pairs, ctx):
             if ctx is None or ctx.gamedata is None:
                 raise SystemExit(f"{key}: give --library to pick a stock {f.group}")
             name = value.split("/", 1)[-1]
-            value = ctx.gamedata.ref(f.group, int(name) if name.isdigit() else name)
+            try:
+                value = ctx.gamedata.ref(f.group, int(name) if name.isdigit() else name)
+            except KeyError:
+                raise SystemExit(f"{key}: no {f.group} file named {name!r} in the library "
+                                 f"(library.py search finds names)") from None
             project.stock[key] = value
         elif f.kind in ("int", "frame"):
             project.inputs[key] = int(value)

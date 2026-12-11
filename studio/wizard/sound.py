@@ -75,7 +75,9 @@ STEPS = (
               help="The folder Stage files wrote for an Animation project"),
         Field("frame", "At frame", "frame", default=0, minimum=0, maximum=254,
               when=lambda v: v.get("play_on", "animation") == "animation"),
-    ), help="A clip's event plays it each time the clip reaches that frame."),
+    ), help="A clip's event plays it each time the clip reaches that frame. A monster plays "
+            "its clips' events in a fight (an attack, a hit); standing calm, its idle's are "
+            "not played, so a sound to hear each time goes on an attack clip."),
     Step("review", "Review and stage", (), checks=(_check_review,),
          help="Check looks over every step; Stage files writes the private overlay, and Test "
               "in game spawns the Animation project's actor, whose clip plays the sound."),

@@ -27,6 +27,7 @@ from . import validate
 from .writer import Writer
 
 BLOCK = 16
+ACTOR_MONSTER = 1              # Actor eType of monsters: spawn places them
 MAPS = 4                       # pictures a look can bring: map1..map4
 MASTER_FIRST = 8               # copied master Materials: first ID + 8 ..
 SCENE = {"images": tuple(f"map{i}" for i in range(1, MAPS + 1)), "meshes": ("body",)}
@@ -251,6 +252,11 @@ class LookWriter(Writer):
         return overlay
 
     def launch(self):
+        # A monster's look is spawned beside the hero; a weapon's or armour's (an item actor,
+        # which spawn cannot place) is seen through an Item project that uses it.
+        actor = self.gamedata.doc("Actor", self.stock_actor()["sno"])["data"]
+        if actor.get("eType") != ACTOR_MONSTER:
+            return {"actor": None, "zones": {}, "world": None, "commands": ["level 20"]}
         return {"actor": self.stem, "zones": {}, "world": None,
                 "commands": ["level 20", f"spawn {self.stem} normal 8 0 calm"]}
 
