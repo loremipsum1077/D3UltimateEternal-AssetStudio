@@ -469,7 +469,7 @@ def main(argv=None):
     s.add_argument("library")
     s.add_argument("--bank", help="one bank (the folder name under SoundBank)")
     s.add_argument("--all", action="store_true")
-    s.add_argument("--out", required=True)
+    s.add_argument("--out")
     s.add_argument("--exe", help="Switch: the game's exefs/main (found beside the romfs)")
     s.add_argument("--check", action="store_true", help="decode only, write nothing")
     s.add_argument("--limit", type=int, default=0)
