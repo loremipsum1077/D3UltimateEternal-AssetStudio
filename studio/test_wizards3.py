@@ -260,6 +260,15 @@ class Sounds(unittest.TestCase):
         self.assertEqual(sw.encode(path), path.read_bytes())
 
 
+class Percent(unittest.TestCase):
+    def test_percent_is_a_byte(self):
+        # TriggerConditions.bChance: DT_PERCENT is one unsigned byte (TypeExtensions.cpp). Read
+        # as a float, 255 is a denormal, which Blender's Python flushes to zero: every event
+        # written from Blender then had no chance of playing.
+        import sno_types
+        self.assertEqual(sno_types.BASIC["DT_PERCENT"], ("<B", 1))
+
+
 class Defaults(unittest.TestCase):
     def test_later_defaults_follow_earlier_answers(self):
         from wizard.model import Field, Runner, Step, Wizard

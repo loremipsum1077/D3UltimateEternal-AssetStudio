@@ -20,7 +20,7 @@ BASIC = {
     "DT_INT": ("<i", 4), "DT_UINT": ("<I", 4), "DT_FLOAT": ("<f", 4), "DT_SNO": ("<i", 4),
     "DT_GBID": ("<i", 4), "DT_SNO_GROUP": ("<i", 4), "DT_SNONAME_HANDLE": ("<i", 4),
     "DT_WORD": ("<H", 2), "DT_BYTE": ("<B", 1), "DT_INT64": ("<q", 8), "DT_ENUM": ("<i", 4),
-    "DT_FLAG": ("<i", 4), "DT_TIME": ("<i", 4), "DT_ANGLE": ("<f", 4), "DT_PERCENT": ("<f", 4),
+    "DT_FLAG": ("<i", 4), "DT_TIME": ("<i", 4), "DT_ANGLE": ("<f", 4), "DT_PERCENT": ("<B", 1),
     # A float, whatever the name says (TypeExtensions.cpp reads and writes it as one).
     "DT_HIGHPRECISIONPERCENT": ("<f", 4), "DT_DATAID": ("<i", 4), "DT_STARTLOC_NAME": ("<i", 4),
     "DT_ACTOR_GROUP": ("<i", 4), "DT_ACTOR_ATTRIBUTE": ("<i", 4), "DT_ANIM_TAG": ("<i", 4),
