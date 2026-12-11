@@ -27,7 +27,7 @@ before the next one starts. Tick items as they land.
 ## Phase 2: the Monster wizard
 
 - [x] Blender add-on (D3 Studio): library browser with shelves, search, uses/used-by and Export to Blender
-- [ ] Thumbnail previews in the browser (moved to phase 3, with the look shelf)
+- [x] Thumbnail previews in the browser (done in phase 3, with the look shelf)
 - [x] Wizard framework: declared steps and fields, shared validator, saved project file, a writer per shelf
 - [x] Every shelf in the browser; shelves without a wizard yet say which phase brings it
 - [x] One-button private test launch (overlay plus throwaway save and hero, the new monster spawned)
@@ -38,12 +38,15 @@ before the next one starts. Tick items as they land.
 
 ## Phase 3: looks, items, animation and sound
 
-- [ ] Shared writers: textures, material templates, names (StringList), ID registry
-- [ ] Look and reskin wizard
-- [ ] Item wizard: name, slot, affixes, rarity, drop source
-- [ ] Full rotation and scale clip write-back on stock rigs
-- [ ] Sound bank writer (Vorbis), and a decision on ATRAC9 for PS4 data
+- [x] Shared writers: textures, material templates, names (StringList), ID registry
+- [x] Look and reskin wizard
+- [x] Item wizard: name, slot, affixes, rarity, drop source
+- [x] Full rotation and scale clip write-back on stock rigs (Animation wizard)
+- [x] Sound bank writer (Vorbis), and a decision on ATRAC9 for PS4 data: none needed, the
+  recomp plays Ogg Vorbis samples on PS4 data too ([TRYING-THE-WIZARDS.md](TRYING-THE-WIZARDS.md))
 - [ ] Gate: a tester outside the team makes one of each from the docs
+  ([TRYING-THE-WIZARDS.md](TRYING-THE-WIZARDS.md); followed from a clean clone, fresh Blender
+  profile and work folder on PS4 and Switch data; waiting for an outside tester)
 
 ## Phase 4: effects and skills
 

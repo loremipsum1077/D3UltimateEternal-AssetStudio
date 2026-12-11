@@ -34,7 +34,15 @@ WIZARD = Wizard("item", "New item", STEPS, writer=ItemWriter)
 ```
 
 - Field kinds: `text`, `int`, `float`, `bool`, `choice`, `stock` (a game file of `group`, picked
-  from the library), `object`, `action`, `image` (Blender data, by name) and `frame`.
+  from the library; `GameBalance/Items`, `GameBalance/ItemTypes` and `GameBalance/Affixes` pick a
+  row of those tables), `object`, `action`, `image` (Blender data, by name), `frame`, and `file`
+  or `folder` (a path; Blender shows a picker).
+- A `default` that depends on an earlier answer is worked out again when the user goes on to its
+  step, unless they changed it; `validate.first_id(BLOCK)` gives the next free block of IDs.
+- An overlay another project staged can be built on: `overlay.include(folder)` copies its files
+  and names (the Item wizard does this with a Look's overlay, the Sound wizard with an
+  Animation's). Shared writers: `texture_writer`, `material_writer`, `names` (`overlay.name`),
+  `clip_writer`, `sound_writer`, and `overlay.icon` for item icons.
 - `default` may be a function `(ctx, values)`, so it can follow the stock asset the user picked
   (`ctx.stock_monster(...)` is how the Monster wizard copies the stock monster's family).
 - `when=lambda values: ...` hides a field; `check=` and a step's `checks=` return problems.
@@ -43,7 +51,10 @@ WIZARD = Wizard("item", "New item", STEPS, writer=ItemWriter)
 - A project file keeps only these answers and stock IDs (`wizard/project.py`). If a later
   version renames a field, add a function to `project.MIGRATIONS` and raise `VERSION`.
 
-If the shelf brings art from Blender, also declare what to export, as the Monster does:
+If the shelf brings art from Blender, also declare what to export. The Monster wizard
+declares a whole body; the others declare a `SCENE` of images, meshes, actions and sounds by
+field (`blender_body.export_scene`), for example the Look's
+`SCENE = {"images": ("map1", ...), "meshes": ("body",)}`. The Monster's:
 
 ```python
 BODY = {"rig": "rig", "atlas": "atlas",
@@ -93,7 +104,8 @@ the hero is in the game. If a test needs a new cheat command, add it to NSD3Reco
 
 ## 4. Put it on the shelf
 
-In `wizard/shelves.py`, return the new `WIZARD` for the shelf (as `_monster()` does). The browser,
+In `wizard/shelves.py`, add the shelf's module to `WIZARDS` (a module `wizard/<name>.py` with
+`WIZARD`, and `load_body` if it brings art). The browser,
 the Blender add-on's wizard tab and `studio.py steps|new|set|validate|stage` pick it up from
-there. Then add tests with made-up data to `studio/test_wizard.py` (no game files: the tests run
+there. Then add tests with made-up data (`studio/test_wizard.py`, `test_wizards3.py`) (no game files: the tests run
 in CI) and tick the shelf's line in [ROADMAP.md](ROADMAP.md).

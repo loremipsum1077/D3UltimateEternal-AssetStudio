@@ -39,7 +39,8 @@ python3 tools/leak_guard.py --all     # check the whole tree
 - **Blender** (tested with 5.3.1) for modelling, rigging, painting and animation. The studio is a
   Blender add-on; it does not replace Blender.
 - Python 3.10 or newer with NumPy (texture decoding; NSD3Recomp's PS4 tools need it too).
-  FFmpeg for PS4 ATRAC9 and Switch Vorbis sound, and for `--pack` texture conversion.
+  FFmpeg for PS4 ATRAC9 and Switch Vorbis sound export, for `--pack` texture conversion, and for
+  converting sound files from the command line (Blender converts them itself).
 
 ```
 your-folder/
@@ -117,6 +118,14 @@ python3 studio.py stage ~/wisp.d3studio.json --library ~/d3-library/switch --bui
 python3 studio.py launch ~/wisp-overlay --game /path/to/build/d3
 ```
 
+## Looks, items, animation and sound
+
+Four more wizards work the same way, each on its shelf: **Look** (a stock actor with new
+pictures or a reshaped body), **Item** (a new item with its own name in every language, icon,
+affixes, rarity and drop source), **Animation** (a stock clip edited in Blender and written back
+on its rig, with its events) and **Sound** (a sound file as a new bank, played by a clip). Try
+each, from a fresh clone to the game: [docs/TRYING-THE-WIZARDS.md](docs/TRYING-THE-WIZARDS.md).
+
 Adding a wizard for another shelf: [docs/ADDING-A-SHELF.md](docs/ADDING-A-SHELF.md).
 
 | Tool | What it does |
@@ -126,7 +135,10 @@ Adding a wizard for another shelf: [docs/ADDING-A-SHELF.md](docs/ADDING-A-SHELF.
 | `studio/export_glb.py` | Exports one skinned mesh and a clip to glTF |
 | `studio/animation.py`, `studio/blender_track.py` | Reads native animations and writes a bone's translation track back from Blender |
 | `studio/blender_studio.py`, `studio/build_blender_addon.py` | The D3 Studio Blender add-on: settings, library browser, every shelf's wizard, Stage and test |
-| `studio/wizard/` | The wizard framework (project file, steps, validator, overlay, test launch) and the Monster wizard |
+| `studio/wizard/` | The wizard framework (project file, steps, validator, overlay, ID registry, test launch) and the Monster, Look, Item, Animation and Sound wizards |
+| `studio/texture_writer.py`, `studio/material_writer.py`, `studio/names.py` | Shared writers: textures (Switch and PS4 layouts, mips), material copies, names in every language |
+| `studio/clip_writer.py`, `studio/sound_writer.py` | Clips written back on a stock rig, with events; sound banks of Ogg Vorbis samples |
+| `studio/thumbnails.py` | Texture and actor pictures for the library browser, cached in the library |
 | `studio/studio.py` | The wizards from the command line |
 | `studio/blender_body.py` | Exports a body, rig and clips from Blender for a wizard |
 | `studio/actor_body.py`, `studio/actor_rig.py` | Write an original mesh, rig, hardpoints and clips under new asset IDs |
