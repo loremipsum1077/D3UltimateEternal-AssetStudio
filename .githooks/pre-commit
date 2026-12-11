@@ -1,0 +1,4 @@
+#!/bin/sh
+# Refuse game files, exports and keys before they are committed.
+# Turn on once per clone:  git config core.hooksPath .githooks
+exec python3 tools/leak_guard.py --staged

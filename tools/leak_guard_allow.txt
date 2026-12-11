@@ -1,0 +1,2 @@
+# Files the leak guard lets through after a person has checked they hold no game data.
+# One repository path per line.

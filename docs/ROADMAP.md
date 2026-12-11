@@ -1,0 +1,61 @@
+# Roadmap
+
+Six phases take the first proof to a 1.0 studio. Each phase ends at a gate checked in game
+before the next one starts. Tick items as they land.
+
+## Phase 0: set up the repository
+
+- [x] Repository with the own-copy rule, licence and `.gitignore`
+- [x] Leak guard: pre-commit hook and CI check that refuse game files, exports and keys
+- [x] Proof tools moved in from the first experiment
+- [x] Tests run in CI with no game data
+- [ ] Game-side test hooks (overlay test actor, `asset` cheat commands) in NSD3Recomp
+- [ ] Pick the final name
+- [ ] Gate: leak guard blocks a planted file in CI; repository made public
+
+## Phase 1: the library
+
+- [ ] Point at a PS4 or Switch copy and read CPK, .zar and CoreTOC in place
+- [ ] Export every one of the 65 data groups to JSON through the game's type tables
+- [ ] Round trip: an unchanged file reads and writes back byte for byte, every group (gate)
+- [ ] Textures to PNG from PS4 tiling
+- [ ] Textures to PNG from Switch NVN packages
+- [ ] Sound to WAV from ATRAC9 and Vorbis
+- [ ] Whole-actor glTF export on Switch data
+- [ ] Search index and "used by" graph
+
+## Phase 2: the Monster wizard
+
+- [ ] Blender add-on: library browser with search and previews
+- [ ] Wizard framework: steps, validator, saved project file
+- [ ] One-button private test launch (overlay plus throwaway save)
+- [ ] Monster wizard: start from a stock monster, bring mesh, rig and clips from Blender
+- [ ] Own Monster and AnimTree files instead of borrowing the donor's
+- [ ] New monster spawns in a zone, not only through cheats
+- [ ] Gate: passes on PS4 and Switch data
+
+## Phase 3: looks, items, animation and sound
+
+- [ ] Shared writers: textures, material templates, names (StringList), ID registry
+- [ ] Look and reskin wizard
+- [ ] Item wizard: name, slot, affixes, rarity, drop source
+- [ ] Full rotation and scale clip write-back on stock rigs
+- [ ] Sound bank writer (Vorbis), and a decision on ATRAC9 for PS4 data
+- [ ] Gate: a tester outside the team makes one of each from the docs
+
+## Phase 4: effects and skills
+
+- [ ] Particle and EffectGroup writer with a Blender preview
+- [ ] Real Power files and AI for monster attacks
+- [ ] Skill wizard for player powers, one rune first
+- [ ] Gate: a new monster with a new attack and effect plays in a normal zone, no cheats
+
+## Phase 5: places, sharing and 1.0
+
+- [ ] Place shelf built on NSD3Recomp's hideout and zone builders
+- [ ] New scene meshes inside tile layouts
+- [ ] Recipe files that rebuild from another player's own copy
+- [ ] Gate: a recipe made on PS4 data rebuilds and plays on a Switch copy
+- [ ] 1.0 release
+
+Not in 1.0: new shader code, online play with custom assets, new hero classes.

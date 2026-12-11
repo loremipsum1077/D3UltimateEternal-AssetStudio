@@ -1,0 +1,36 @@
+# Nothing the studio reads or writes belongs in Git: keep your copy, exports and
+# overlays outside this folder. These patterns are a second line of defence; the
+# leak guard (tools/leak_guard.py) is the first.
+__pycache__/
+*.pyc
+*.glb
+*.gltf
+*.blend
+*.blend1
+*.fbx
+*.obj
+*.png
+*.jpg
+*.jpeg
+*.tga
+*.dds
+*.wav
+*.ogg
+*.zip
+*.cpk
+*.zar
+*.app
+*.ani
+*.ans
+*.acr
+*.tex
+*.mat
+*.prt
+*.sbk
+export*/
+overlay*/
+out/
+build/
+/Maps/
+export-report.json
+.DS_Store
