@@ -1,2 +1,8 @@
 # Files the leak guard lets through after a person has checked they hold no game data.
 # One repository path per line.
+docs/images/showcase-studio-browse.jpg
+docs/images/showcase-studio-animation.jpg
+docs/images/showcase-studio-recolour.jpg
+docs/images/showcase-studio-effects.jpg
+docs/images/showcase-studio-wizards.jpg
+docs/images/showcase-studio-library.jpg

@@ -12,6 +12,16 @@ with others who own the game.
 > made with players who own the game. See [the roadmap](docs/ROADMAP.md) and
 > [the release notes](docs/RELEASE-NOTES-1.0.md).
 
+## Showcase
+
+Captured on an Apple silicon Mac with our PS4 copy at 2560x1440. Pictures only: the repository holds none of the game's files.
+
+| | |
+|---|---|
+| ![A skeleton and Diablo from our own copy, open in Blender with every clip, and the library search](docs/images/showcase-studio-browse.jpg) | ![A stock skeleton attack, frame by frame, with its keys in Blender's dope sheet](docs/images/showcase-studio-animation.jpg) |
+| ![A skeleton recoloured green in the Look wizard, then in game beside the stock one](docs/images/showcase-studio-recolour.jpg) | ![Stock flames recoloured violet, previewed in Blender, then in game before and after](docs/images/showcase-studio-effects.jpg) |
+| ![The item, sound, skill, place and animation wizards, a place laid out in Blender and game sounds in the sequencer](docs/images/showcase-studio-wizards.jpg) | ![The library: every group indexed and written back byte for byte, what uses what, and recipe checks](docs/images/showcase-studio-library.jpg) |
+
 ## Getting started
 
 **Playing something someone made.** You need your own copy of Diablo III: Eternal Collection
