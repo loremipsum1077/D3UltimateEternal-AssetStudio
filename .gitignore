@@ -34,3 +34,10 @@ build/
 /Maps/
 export-report.json
 .DS_Store
+# The README showcase pictures, checked by a person (also listed in tools/leak_guard_allow.txt)
+!docs/images/showcase-studio-browse.jpg
+!docs/images/showcase-studio-animation.jpg
+!docs/images/showcase-studio-recolour.jpg
+!docs/images/showcase-studio-effects.jpg
+!docs/images/showcase-studio-wizards.jpg
+!docs/images/showcase-studio-library.jpg
